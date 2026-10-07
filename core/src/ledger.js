@@ -1,0 +1,188 @@
+// The ledger: derived state built by applying operations (FR12, FR34-FR41, FR69).
+//
+// Design (see docs/decisions/0002-op-based-crdt.md):
+//  - Sales are a grow-only set keyed by operation identity (FR37). A sale is never removed;
+//    a reversal only marks it (FR17).
+//  - Stock is never stored as one replicated number (FR38). Per product we keep monotone
+//    counters keyed by device: `inc` (opening stock, receipts), `dec` (sales, losses) and
+//    `ret` (quantities returned by reversals, keyed by the device of the reversed sale).
+//    quantity = sum(inc) - sum(dec) + sum(ret).
+//  - Editable product fields are registers holding (value, clock, deviceId). A causally later
+//    write wins; concurrent writes are ordered by device identifier (FR39).
+//
+// Every operation's effect is deterministic and commutes with the effect of any concurrent
+// operation, and the Replica applies each operation exactly once in causal order (FR32, FR35).
+// Therefore every replica that has applied the same set of operations holds an identical
+// ledger, whatever order the operations arrived in (FR36, FR41).
+//
+// The state is a plain JSON-serializable object so it can be checkpointed (FR72).
+
+import * as vc from './vectorClock.js';
+import { OP, opKey, refKey } from './operation.js';
+
+export function emptyLedger() {
+  return { products: {}, stock: {}, sales: {} };
+}
+
+const sum = (counter) => Object.values(counter).reduce((a, b) => a + b, 0);
+
+function addTo(counter, deviceId, n) {
+  counter[deviceId] = (counter[deviceId] ?? 0) + n;
+}
+
+function stockEntry(ledger, productId) {
+  return (ledger.stock[productId] ??= { inc: {}, dec: {}, ret: {} });
+}
+
+/** FR39: does a write by `op` replace the register `current`? */
+export function writeWins(op, current) {
+  if (!current) return true;
+  const rel = vc.compare(op.clock, current.clock);
+  if (rel === 'after') return true;
+  if (rel === 'concurrent') return op.deviceId > current.deviceId;
+  return false; // 'before' or 'equal'
+}
+
+function setField(product, field, value, op) {
+  const current = product.fields[field];
+  if (writeWins(op, current)) {
+    product.fields[field] = { value, clock: op.clock, deviceId: op.deviceId };
+  }
+}
+
+/**
+ * Apply one operation to the ledger in place.
+ * Returns the identifiers of products whose stock changed (used by FR40).
+ */
+export function applyOperation(ledger, op) {
+  const p = op.payload;
+  switch (op.type) {
+    case OP.PRODUCT_CREATE: {
+      const product = (ledger.products[p.productId] ??= {
+        productId: p.productId,
+        createdBy: opKey(op),
+        fields: {},
+      });
+      setField(product, 'name', p.name, op);
+      setField(product, 'unit', p.unit, op);
+      setField(product, 'pricePaisa', p.pricePaisa, op);
+      setField(product, 'active', true, op);
+      if (p.openingQty > 0) {
+        addTo(stockEntry(ledger, p.productId).inc, op.deviceId, p.openingQty);
+        return [p.productId];
+      }
+      stockEntry(ledger, p.productId);
+      return [];
+    }
+    case OP.PRODUCT_UPDATE: {
+      const product = ledger.products[p.productId];
+      if (!product) return []; // cannot happen under causal delivery; ignored the same way everywhere
+      for (const [field, value] of Object.entries(p.changes)) setField(product, field, value, op);
+      return [];
+    }
+    case OP.PRODUCT_DEACTIVATE: {
+      const product = ledger.products[p.productId];
+      if (product) setField(product, 'active', false, op);
+      return [];
+    }
+    case OP.STOCK_RECEIPT:
+      addTo(stockEntry(ledger, p.productId).inc, op.deviceId, p.qty);
+      return [p.productId];
+    case OP.STOCK_LOSS:
+      addTo(stockEntry(ledger, p.productId).dec, op.deviceId, p.qty);
+      return [p.productId];
+    case OP.SALE_RECORD: {
+      ledger.sales[opKey(op)] = {
+        deviceId: op.deviceId,
+        seq: op.seq,
+        lines: p.lines,
+        totalPaisa: p.totalPaisa,
+        deviceTime: op.deviceTime,
+        reversedBy: null,
+      };
+      for (const line of p.lines) addTo(stockEntry(ledger, line.productId).dec, op.deviceId, line.qty);
+      return [...new Set(p.lines.map((l) => l.productId))];
+    }
+    case OP.SALE_REVERSE: {
+      const sale = ledger.sales[refKey(p.sale)];
+      if (!sale) return []; // reference to something that is not a sale: ignored everywhere
+      const key = opKey(op);
+      if (sale.reversedBy !== null) {
+        // Concurrent reversals of the same sale: keep the smallest key, return stock only once.
+        if (key < sale.reversedBy) sale.reversedBy = key;
+        return [];
+      }
+      sale.reversedBy = key;
+      for (const line of sale.lines) addTo(stockEntry(ledger, line.productId).ret, sale.deviceId, line.qty);
+      return [...new Set(sale.lines.map((l) => l.productId))];
+    }
+    default:
+      throw new Error(`Unknown operation type ${op.type}`);
+  }
+}
+
+// ---------------------------------------------------------------- views
+
+/** FR12: derived stock quantity. */
+export function stockOf(ledger, productId) {
+  const s = ledger.stock[productId];
+  if (!s) return 0;
+  return sum(s.inc) - sum(s.dec) + sum(s.ret);
+}
+
+function fieldValues(product) {
+  const out = {};
+  for (const [k, reg] of Object.entries(product.fields)) out[k] = reg.value;
+  return out;
+}
+
+/** FR11, FR59: products with their current derived stock. */
+export function listProducts(ledger, { includeInactive = false } = {}) {
+  return Object.values(ledger.products)
+    .map((product) => {
+      const qty = stockOf(ledger, product.productId);
+      return { productId: product.productId, ...fieldValues(product), qty, oversold: qty < 0 };
+    })
+    .filter((p) => includeInactive || p.active)
+    .sort((a, b) => a.name.localeCompare(b.name) || a.productId.localeCompare(b.productId));
+}
+
+/** FR69: products whose derived stock is below zero. */
+export function oversoldProducts(ledger) {
+  return listProducts(ledger, { includeInactive: true })
+    .filter((p) => p.qty < 0)
+    .map((p) => ({ productId: p.productId, name: p.name, qty: p.qty, oversoldBy: -p.qty }));
+}
+
+/** FR18, FR58: sales whose device time falls in [from, to). Reversed sales are excluded from totals. */
+export function salesBetween(ledger, from, to) {
+  const sales = Object.entries(ledger.sales)
+    .filter(([, s]) => s.deviceTime >= from && s.deviceTime < to)
+    .map(([key, s]) => ({ key, ...s }))
+    .sort((a, b) => a.deviceTime - b.deviceTime || a.key.localeCompare(b.key));
+  const counted = sales.filter((s) => s.reversedBy === null);
+  const qtyByProduct = {};
+  for (const s of counted) for (const l of s.lines) qtyByProduct[l.productId] = (qtyByProduct[l.productId] ?? 0) + l.qty;
+  return {
+    sales,
+    count: counted.length,
+    totalPaisa: counted.reduce((a, s) => a + s.totalPaisa, 0),
+    qtyByProduct,
+  };
+}
+
+/**
+ * Canonical JSON of the whole ledger with sorted keys. Two replicas have converged (FR41)
+ * exactly when their fingerprints are equal.
+ */
+export function fingerprint(ledger) {
+  return JSON.stringify(ledger, (_key, value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : value,
+  );
+}
+
+export function cloneLedger(ledger) {
+  return structuredClone(ledger);
+}
