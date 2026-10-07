@@ -12,7 +12,7 @@ BracU CSE400 thesis project — Nshimiyumukiza Thierry (23301701), supervised by
 |---|---|
 | `core/` | Platform-independent logic: operations, vector clocks, CRDT ledger, causal delivery, sync engine, cost estimator, LWW baselines |
 | `server/` | Synchronization relay: Express + built-in `node:sqlite`; stores and forwards operations, never merges |
-| `client/` | Progressive Web App: IndexedDB storage, service worker, 12 screens incl. Sync inspector and Merge lab |
+| `client/` | Landing page (`/`), the Progressive Web App (`/app/`) and an on-device benchmark (`/bench.html`) |
 | `eval/` | Evaluation harness: scenarios, CRDT vs LWW experiments, charts |
 | `docs/decisions/` | Design decisions and alternatives considered |
 | `docs/traceability.md` | Requirement → code → test map |
@@ -24,7 +24,7 @@ npm test             # all unit, property-based, contract and HTTP tests
 npm run lint
 npm run eval         # regenerate eval/results (CSV, summary.md, SVG charts) from fixed seeds
 npm run build        # build the app into client/dist
-npm start            # server + built app on http://localhost:8787
+npm start            # server + landing page + app on http://localhost:8787 (app at /app/)
 npm run dev:client   # app with hot reload on :5173 (start the server too)
 ```
 Requires Node.js 22.13 or newer. No database server, account or paid service is needed.

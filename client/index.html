@@ -3,17 +3,243 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#1b7f5b" />
-    <meta name="description" content="Offline shop ledger: sales and stock on every phone, merged without losing a sale." />
-    <title>KhataSync</title>
-    <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="icon" type="image/png" href="./icons/icon-192.png" />
-    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <meta name="theme-color" content="#0d3b2c" />
+    <title>KhataSync — every sale counted, even offline</title>
+    <meta name="description" content="An offline-first shop ledger for small shops. Several phones record sales without internet, then merge into one correct ledger: no sale lost, none counted twice." />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+    <script>
+      // Phones that installed the app before it moved to /app/ open here with a #/ route.
+      if (location.hash.startsWith('#/')) location.replace('/app/' + location.hash);
+    </script>
   </head>
   <body>
-    <div id="app" class="app">
-      <noscript>KhataSync needs JavaScript to run.</noscript>
-    </div>
-    <script type="module" src="./src/main.js"></script>
+    <header class="nav" id="top">
+      <a class="brand" href="/" aria-label="KhataSync home">
+        <img src="/icons/icon-192.png" alt="" width="32" height="32" />
+        <span>KhataSync</span>
+      </a>
+      <nav aria-label="Sections">
+        <a href="#how">How it works</a>
+        <a href="#demo">Live demo</a>
+        <a href="#results">Results</a>
+      </nav>
+      <a class="btn btn-small" href="/app/">Open the app</a>
+    </header>
+
+    <main>
+      <!-- Hero ------------------------------------------------------------------>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Offline-first shop ledger</p>
+          <h1>Every sale counted.<br /><span class="grad">Even offline.</span></h1>
+          <p class="lead">
+            In a small shop, more than one person sells, and the internet comes and goes. KhataSync lets every
+            phone record sales with no connection, then merges them into one correct ledger. No sale is lost,
+            none is counted twice, and you see the mobile data a sync will use before it starts.
+          </p>
+          <div class="cta">
+            <a class="btn" href="/app/">Open the app</a>
+            <a class="btn btn-ghost" href="#demo">Try the merge yourself</a>
+          </div>
+          <ul class="hero-facts">
+            <li><b>0</b> sales lost in 1,911 simulated runs</li>
+            <li><b>4.4 ms</b> to save a sale on a real phone</li>
+            <li><b>23 KB</b> app, works without internet</li>
+          </ul>
+        </div>
+
+        <div class="scene" id="scene" aria-label="Animation: two phones sell offline, then merge into one ledger" role="img">
+          <svg class="wires" id="wires" aria-hidden="true"></svg>
+          <div class="device" id="dev-a">
+            <div class="device-top"><span class="who">Owner phone</span><span class="net" data-net>Offline</span></div>
+            <div class="device-stock"><span>Rice 1kg</span><b data-stock>12</b></div>
+            <ul class="device-rows" data-rows></ul>
+            <div class="device-fp" data-fp>ledger ······</div>
+          </div>
+          <div class="server" id="server">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5" /><rect x="3" y="14" width="18" height="6" rx="1.5" /><circle cx="7" cy="7" r="1" /><circle cx="7" cy="17" r="1" /></svg>
+            <span>Sync server</span>
+            <small data-server>stores entries, never merges</small>
+          </div>
+          <div class="device" id="dev-b">
+            <div class="device-top"><span class="who">Staff phone</span><span class="net" data-net>Offline</span></div>
+            <div class="device-stock"><span>Rice 1kg</span><b data-stock>12</b></div>
+            <ul class="device-rows" data-rows></ul>
+            <div class="device-fp" data-fp>ledger ······</div>
+          </div>
+          <div class="ledger" id="ledger">
+            <div class="ledger-head">
+              <span>Merged ledger</span>
+              <span class="ledger-stock">Stock <b id="ledger-stock">12</b></span>
+            </div>
+            <ul class="ledger-rows" id="ledger-rows"></ul>
+            <div class="ledger-foot">
+              <span>Total <b id="ledger-total">৳0</b></span>
+              <span class="chip warn" id="ledger-chip" hidden>Oversold by 1 · no sale lost</span>
+            </div>
+          </div>
+          <div class="caption" id="scene-caption" aria-live="polite">Both phones are offline</div>
+        </div>
+      </section>
+
+      <!-- Problem ---------------------------------------------------------------->
+      <section class="band" id="problem">
+        <div class="wrap">
+          <p class="eyebrow">The problem</p>
+          <h2>Simple sync tools lose sales without telling anyone</h2>
+          <p class="sub">
+            Stock is 12. While offline, the owner sells 7 and the staff member sells 6. When the phones reconnect,
+            a typical "last write wins" tool keeps whichever record was saved last and throws the other away.
+          </p>
+          <div class="compare">
+            <article class="compare-card bad">
+              <header><span class="tag tag-bad">Last write wins</span></header>
+              <div class="big">6</div>
+              <p>Stock shown. One sale of 7 has disappeared, and nothing on screen says so.</p>
+              <ul class="ticks">
+                <li class="x">Sales kept: 1 of 2</li>
+                <li class="x">Stock wrong by 7</li>
+                <li class="x">No warning</li>
+              </ul>
+            </article>
+            <article class="compare-card good">
+              <header><span class="tag tag-good">KhataSync</span></header>
+              <div class="big neg">−1</div>
+              <p>Stock shown. Both sales are kept, and the shop is told that one more item was sold than was on the shelf.</p>
+              <ul class="ticks">
+                <li class="ok">Sales kept: 2 of 2</li>
+                <li class="ok">Stock correct</li>
+                <li class="ok">"Oversold by 1" warning</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- How it works ----------------------------------------------------------->
+      <section id="how">
+        <div class="wrap">
+          <p class="eyebrow">How it works</p>
+          <h2>Four ideas, borrowed from distributed systems</h2>
+          <div class="steps">
+            <article class="step">
+              <div class="step-num">1</div>
+              <h3>Record on the phone first</h3>
+              <p>Every change is saved in the phone's own database before "Sale recorded" appears. The app opens and works with no connection at all.</p>
+            </article>
+            <article class="step">
+              <div class="step-num">2</div>
+              <h3>Every entry carries a vector clock</h3>
+              <p>Each phone counts its own entries and remembers what it has seen from the others. That tells a phone exactly which entries another is missing, and which ones happened at the same time.</p>
+              <div class="clock-demo" aria-hidden="true"><span>A</span><b id="vc-a">3</b><span>B</span><b id="vc-b">2</b></div>
+            </article>
+            <article class="step">
+              <div class="step-num">3</div>
+              <h3>Merge without losing anything</h3>
+              <p>Sales are a set that only grows, and stock is counted per phone and added up. The same entries in any order always give the same ledger on every phone.</p>
+            </article>
+            <article class="step">
+              <div class="step-num">4</div>
+              <h3>See the data cost first</h3>
+              <p>Before a sync, the app shows how many entries will travel, about how many bytes, and how long it will take. A compact encoding keeps syncs to a few hundred bytes.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live demo -------------------------------------------------------------->
+      <section class="band" id="demo">
+        <div class="wrap">
+          <p class="eyebrow">Live demo</p>
+          <h2>Break it yourself</h2>
+          <p class="sub">
+            Two phones running the real KhataSync merge code in your browser. Take them offline, sell on both,
+            then sync in any order. The right-hand panel shows what a last-write-wins tool would report from the same taps.
+          </p>
+          <div class="demo" id="live-demo">
+            <div class="demo-phone" data-phone="A"></div>
+            <div class="demo-phone" data-phone="B"></div>
+            <div class="demo-side">
+              <div class="demo-panel">
+                <h3>KhataSync</h3>
+                <div class="demo-kv"><span>Stock (after all syncs)</span><b data-crdt-stock>—</b></div>
+                <div class="demo-kv"><span>Sales kept</span><b data-crdt-sales>—</b></div>
+                <div class="demo-agree" data-agree></div>
+              </div>
+              <div class="demo-panel lww">
+                <h3>Last write wins</h3>
+                <div class="demo-kv"><span>Stock</span><b data-lww-stock>—</b></div>
+                <div class="demo-kv"><span>Sales kept</span><b data-lww-sales>—</b></div>
+                <div class="demo-note" data-lww-note></div>
+              </div>
+              <div class="demo-actions">
+                <button type="button" class="btn btn-ghost btn-small" data-reset>Reset</button>
+              </div>
+              <ol class="demo-log" data-log aria-live="polite"></ol>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Results ---------------------------------------------------------------->
+      <section id="results">
+        <div class="wrap">
+          <p class="eyebrow">Evaluation</p>
+          <h2>Measured, not claimed</h2>
+          <p class="sub">
+            1,911 simulated shop histories with 2 to 8 phones, random offline periods and clock errors, each run
+            under KhataSync and two last-write-wins designs on identical inputs. Plus a test on a real Android phone.
+          </p>
+          <div class="stats">
+            <div class="stat"><div class="stat-num" data-count="0">0%</div><div class="stat-label">sales lost by KhataSync, in every run</div></div>
+            <div class="stat"><div class="stat-num bad" data-count="86">86%</div><div class="stat-label">sales lost by last-write-wins with 8 phones</div></div>
+            <div class="stat"><div class="stat-num" data-count="4.4" data-suffix=" ms">4.4 ms</div><div class="stat-label">to save a sale on a TECNO CK6n</div></div>
+            <div class="stat"><div class="stat-num" data-count="372" data-suffix=" B">372 B</div><div class="stat-label">mobile data for a real two-phone sync</div></div>
+          </div>
+          <figure class="chart-card">
+            <figcaption>Share of sales lost after syncing, by number of phones (mean of 30 runs each)</figcaption>
+            <div class="chart" id="loss-chart"></div>
+            <div class="legend"><span class="key k-good"></span>KhataSync <span class="key k-bad"></span>Last write wins</div>
+          </figure>
+          <p class="footnote">
+            A stronger last-write-wins design that stores each sale separately loses no sales, but its stock figure was
+            wrong in 100% of the random runs. Every result is regenerated from fixed seeds with one command.
+          </p>
+        </div>
+      </section>
+
+      <!-- Features --------------------------------------------------------------->
+      <section class="band">
+        <div class="wrap">
+          <p class="eyebrow">Made for small shops</p>
+          <h2>Built for intermittent internet and cheap phones</h2>
+          <div class="features">
+            <div class="feature"><h3>Works offline</h3><p>Open, sell and check stock with no connection. Sync when you can.</p></div>
+            <div class="feature"><h3>Many phones, one ledger</h3><p>Owner and staff record on their own phones and always end up agreeing.</p></div>
+            <div class="feature"><h3>Oversell warnings</h3><p>If two phones sell the last item, both sales stay and the shop is told to count the shelf.</p></div>
+            <div class="feature"><h3>Taka, exactly</h3><p>Prices and totals are kept in paisa, so sums never drift.</p></div>
+            <div class="feature"><h3>No typing to sell</h3><p>Tap a product, tap the quantity, confirm. Done in a few seconds.</p></div>
+            <div class="feature"><h3>No app store</h3><p>Install from the browser in one tap. The whole app is 23 KB.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="final">
+        <div class="wrap">
+          <h2>Start with one phone. Add more any time.</h2>
+          <div class="cta center"><a class="btn" href="/app/">Open KhataSync</a></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap">
+        <p>KhataSync — undergraduate thesis project, Department of Computer Science and Engineering, Brac University.</p>
+        <p>Nshimiyumukiza Thierry · Supervisor: Rafeed Rahman</p>
+      </div>
+    </footer>
+
+    <script type="module" src="./src/landing/landing.js"></script>
   </body>
 </html>

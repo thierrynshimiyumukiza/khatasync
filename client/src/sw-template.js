@@ -27,8 +27,8 @@ self.addEventListener('fetch', (event) => {
       (hit) =>
         hit ??
         fetch(event.request).catch(() =>
-          // Navigations while offline fall back to the cached app shell.
-          event.request.mode === 'navigate' ? caches.match('./') : Response.error(),
+          // Navigations while offline fall back to the cached page: the app for /app/..., else the landing page.
+          event.request.mode === 'navigate' ? caches.match(url.pathname.startsWith('/app') ? '/app/' : '/') : Response.error(),
         ),
     ),
   );

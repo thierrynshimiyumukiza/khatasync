@@ -134,7 +134,7 @@ async function start() {
       updateReady = true;
       showUpdateBanner();
     });
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
   }
   route();
   if (online) {

@@ -5,7 +5,7 @@ export function render(ctx) {
   const join = ctx.params.get('mode') === 'join';
   const presetShop = ctx.params.get('shop') ?? '';
   return `
-    <img class="logo" src="./icons/icon-192.png" alt="" />
+    <img class="logo" src="/icons/icon-192.png" alt="" />
     <h1 class="center">Welcome to KhataSync</h1>
     <p class="center muted">Record sales and stock on this phone, even without internet. Every phone in the shop stays in step.</p>
     <div class="mode-switch" style="margin:18px 0">
