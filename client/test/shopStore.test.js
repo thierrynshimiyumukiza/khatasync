@@ -85,6 +85,18 @@ describe('ShopStore (client data layer)', () => {
     expect((await owner.listDevices()).map((d) => d.label)).toEqual(['Owner phone', 'Staff phone']);
   });
 
+  it('exports the full operation log that rebuilds to the same ledger (FR60)', async () => {
+    const s = await ShopStore.open({ indexedDB: new IDBFactory(), baseUrl });
+    await s.record(OP.PRODUCT_CREATE, rice);
+    await s.record(OP.SALE_RECORD, { lines: [{ productId: 'rice', qty: 2, pricePaisa: 9000 }] });
+    const exported = JSON.parse(JSON.stringify(s.exportData()));
+    expect(exported.operations).toHaveLength(2);
+    const { Replica } = await import('@khatasync/core');
+    const r = new Replica({ deviceId: 'check' });
+    r.receive(exported.operations);
+    expect(fingerprint(r.ledger)).toBe(exported.ledgerFingerprint);
+  });
+
   it('records a failed synchronization and keeps local data intact (FR47, NFR22)', async () => {
     const idb = new IDBFactory();
     const s = await ShopStore.open({ indexedDB: idb, baseUrl });

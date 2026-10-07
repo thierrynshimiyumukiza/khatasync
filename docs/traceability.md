@@ -27,10 +27,10 @@ Browser test record: `docs/evidence/step8-browser/README.md`
 | FR39 Product field conflicts | `ledger.writeWins` (decision 0003) | 3+ writer property test | ✅ |
 | FR40 Merge outcome | merge report, `screens/sync.js` | browser test 7 | ✅ |
 | FR42–FR48 Sync protocol | `syncEngine.js`, relays, HTTP API | sync, contract, HTTP, client tests | ✅ |
-| FR49 Automatic sync (off by default) | `main.js` `autoSync`, `screens/usage.js` | — | 🟡 |
+| FR49 Automatic sync (off by default) | `main.js` `autoSync`, `screens/usage.js` | browser test: toggle on, `online` event syncs without asking | ✅ |
 | FR50 Sync history | `SyncEngine.history`, IndexedDB `syncHistory`, `screens/usage.js` | client test | ✅ |
 | FR51–FR57 Cost reporting | `costEstimator.js`, `wire.js`, `screens/sync.js` | sync tests; browser tests 4, 10 | ✅ |
-| FR60 Export | `screens/reports.js`, `ShopStore.exportData` | — | 🟡 |
+| FR60 Export | `screens/reports.js`, `ShopStore.exportData` | client test: exported log rebuilds to the same fingerprint | ✅ |
 | FR61, FR62 LWW modes | `core/src/lww.js`, eval runner, `screens/lab.js` | LWW tests; harness; browser test 11 | ✅ |
 | FR63–FR68 Evaluation | `eval/src/*` | `npm run eval` | ✅ |
 | FR69 Oversell warning | `ledger.oversoldProducts`, home/stock/sync screens | Problem Statement test; browser test 7 | ✅ |

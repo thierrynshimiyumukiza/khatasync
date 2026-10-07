@@ -18,7 +18,8 @@
     "build": "vite build client",
     "start": "node server/src/index.js",
     "dev:client": "vite client",
-    "icons": "node client/scripts/make-icons.mjs"
+    "icons": "node client/scripts/make-icons.mjs",
+    "tunnel": "cloudflared tunnel --url http://localhost:8787"
   },
   "engines": {
     "node": ">=22.13"
