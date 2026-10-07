@@ -30,6 +30,11 @@ export default defineConfig({
   root: here,
   server: { port: 5173, proxy: { '/api': 'http://localhost:8787' } },
   preview: { port: 4173, proxy: { '/api': 'http://localhost:8787' } },
-  build: { outDir: 'dist', emptyOutDir: true, target: 'es2022' },
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    target: 'es2022',
+    rollupOptions: { input: { main: path.join(here, 'index.html'), bench: path.join(here, 'bench.html') } },
+  },
   plugins: [serviceWorker()],
 });
