@@ -23,7 +23,7 @@ describe.each(Object.keys(relays))('relay contract: %s', (kind) => {
     return { relay, shopId, shopCode, auth, device };
   }
 
-  it('relays operations between devices that are never online together (FR48)', async () => {
+  it('relays operations between devices that are never online together', async () => {
     const { device } = await shop(['A', 'B', 'C']);
     const [a, b, c] = ['A', 'B', 'C'].map(device);
     a.replica.record(OP.PRODUCT_CREATE, { productId: 'p', name: 'Rice', unit: 'kg', pricePaisa: 7000, openingQty: 12 });
@@ -37,7 +37,7 @@ describe.each(Object.keys(relays))('relay contract: %s', (kind) => {
     expect(stockOf(a.replica.ledger, 'p')).toBe(-1);
   });
 
-  it('ignores repeated pushes and rejects gaps and malformed operations (FR46, FR47, NFR11)', async () => {
+  it('ignores repeated pushes and rejects gaps and malformed operations', async () => {
     const { relay, auth } = await shop(['A']);
     const r = new Replica({ deviceId: 'A' });
     const ops = [1, 2, 3].map((q) => r.record(OP.STOCK_RECEIPT, { productId: 'p', qty: q }));
@@ -51,7 +51,7 @@ describe.each(Object.keys(relays))('relay contract: %s', (kind) => {
     expect(pulled.clock).toEqual({ A: 3 });
   });
 
-  it('enforces shop scope, device registration and owner-only removal (FR05, NFR08, NFR09)', async () => {
+  it('enforces shop scope, device registration and owner-only removal', async () => {
     const { relay, shopId, shopCode, auth } = await shop(['A', 'B']);
     const other = await relay.createShop({ deviceId: 'X', label: 'Other shop' });
     await expect(relay.getClock({ shopId, shopCode: 'wrong', deviceId: 'A' })).rejects.toBeInstanceOf(RelayError);
@@ -64,7 +64,7 @@ describe.each(Object.keys(relays))('relay contract: %s', (kind) => {
     expect((await relay.listDevices(auth('A'))).map((d) => [d.deviceId, d.owner])).toEqual([['A', true]]);
   });
 
-  it('reports a stable clock once every active device has pulled (FR72)', async () => {
+  it('reports a stable clock once every active device has pulled', async () => {
     const { relay, auth, device } = await shop(['A', 'B']);
     const a = device('A');
     const b = device('B');

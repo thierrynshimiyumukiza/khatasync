@@ -1,4 +1,4 @@
-// First launch: create a shop on the owner phone, or join one from a staff phone (FR01, FR03).
+// First launch: create a shop on the owner phone, or join one from a staff phone.
 import { esc, busy, toast } from '../ui.js';
 
 export function render(ctx) {

@@ -59,7 +59,7 @@ describe('HTTP API (SRS Table 6.2)', () => {
     expect(list.map((d) => d.label)).toEqual(['Owner phone', 'Staff phone', 'Tablet']);
   });
 
-  it('returns clear errors for bad requests (NFR09, NFR11)', async () => {
+  it('returns clear errors for bad requests', async () => {
     const post = (p, body) => fetch(`${base}${p}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
     expect((await post('/api/shop', '{not json')).status).toBe(400);
     expect((await post('/api/shop', JSON.stringify({ deviceId: 'bad id!' }))).status).toBe(400);

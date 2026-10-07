@@ -19,7 +19,7 @@ afterAll(() => server?.close());
 const rice = { productId: 'rice', name: 'Rice 1kg', unit: 'pack', pricePaisa: 9000, openingQty: 12 };
 
 describe('ShopStore (client data layer)', () => {
-  it('creates a stable device identifier on first launch (FR02)', async () => {
+  it('creates a stable device identifier on first launch', async () => {
     const idb = new IDBFactory();
     const a = await ShopStore.open({ indexedDB: idb, baseUrl });
     const again = await ShopStore.open({ indexedDB: idb, baseUrl });
@@ -27,7 +27,7 @@ describe('ShopStore (client data layer)', () => {
     expect(a.registered).toBe(false);
   });
 
-  it('works offline and keeps data across restarts without replaying the log (FR14, NFR02)', async () => {
+  it('works offline and keeps data across restarts without replaying the log', async () => {
     const idb = new IDBFactory();
     const s = await ShopStore.open({ indexedDB: idb, baseUrl: 'http://127.0.0.1:1' }); // no server reachable
     await s.record(OP.PRODUCT_CREATE, rice);
@@ -38,7 +38,7 @@ describe('ShopStore (client data layer)', () => {
     expect(fingerprint(reopened.replica.ledger)).toBe(fingerprint(s.replica.ledger));
   });
 
-  it('rebuilds the derived state when a write was interrupted (FR26, NFR18, NFR19)', async () => {
+  it('rebuilds the derived state when a write was interrupted', async () => {
     const idb = new IDBFactory();
     const s = await ShopStore.open({ indexedDB: idb, baseUrl });
     await s.record(OP.PRODUCT_CREATE, rice);
@@ -51,7 +51,7 @@ describe('ShopStore (client data layer)', () => {
     expect(stockOf(reopened.replica.ledger, 'rice')).toBe(7);
   });
 
-  it('registers two devices, synchronizes them and persists what was received (FR01, FR03, FR48)', async () => {
+  it('registers two devices, synchronizes them and persists what was received', async () => {
     const ownerIdb = new IDBFactory();
     const staffIdb = new IDBFactory();
     const owner = await ShopStore.open({ indexedDB: ownerIdb, baseUrl });
@@ -60,7 +60,7 @@ describe('ShopStore (client data layer)', () => {
     await staff.joinShop(owner.device.shopId, owner.device.shopCode, 'Staff phone');
 
     await owner.record(OP.PRODUCT_CREATE, rice);
-    expect(owner.unsyncedCount).toBe(1); // FR24
+    expect(owner.unsyncedCount).toBe(1);
     await owner.sync();
     expect(owner.unsyncedCount).toBe(0);
     await staff.sync();
@@ -72,7 +72,7 @@ describe('ShopStore (client data layer)', () => {
     const entry = await staff.sync(plan);
     expect(entry.sentKeys).toEqual([`${staff.device.deviceId}#1`]);
     await owner.sync();
-    expect(owner.lastMerge.oversold).toEqual([{ productId: 'rice', name: 'Rice 1kg', qty: -1, oversoldBy: 1 }]); // FR69
+    expect(owner.lastMerge.oversold).toEqual([{ productId: 'rice', name: 'Rice 1kg', qty: -1, oversoldBy: 1 }]);
     await staff.sync();
     expect(fingerprint(owner.replica.ledger)).toBe(fingerprint(staff.replica.ledger));
     expect(owner.lastSuccessfulSync).not.toBeNull();
@@ -85,7 +85,7 @@ describe('ShopStore (client data layer)', () => {
     expect((await owner.listDevices()).map((d) => d.label)).toEqual(['Owner phone', 'Staff phone']);
   });
 
-  it('exports the full operation log that rebuilds to the same ledger (FR60)', async () => {
+  it('exports the full operation log that rebuilds to the same ledger', async () => {
     const s = await ShopStore.open({ indexedDB: new IDBFactory(), baseUrl });
     await s.record(OP.PRODUCT_CREATE, rice);
     await s.record(OP.SALE_RECORD, { lines: [{ productId: 'rice', qty: 2, pricePaisa: 9000 }] });
@@ -97,7 +97,7 @@ describe('ShopStore (client data layer)', () => {
     expect(fingerprint(r.ledger)).toBe(exported.ledgerFingerprint);
   });
 
-  it('records a failed synchronization and keeps local data intact (FR47, NFR22)', async () => {
+  it('records a failed synchronization and keeps local data intact', async () => {
     const idb = new IDBFactory();
     const s = await ShopStore.open({ indexedDB: idb, baseUrl });
     await s.createShop('Owner');

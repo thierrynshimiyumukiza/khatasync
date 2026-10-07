@@ -1,5 +1,5 @@
 // The relay contract (core/src/relay.js) backed by SQLite. Stores and forwards operations;
-// never modifies, reorders or merges them (FR46).
+// never modifies, reorders or merges them.
 
 import { RelayError, acceptBatch, randomId, randomShopCode, vectorClock as vc, encodedSize, averageWireSize } from '@khatasync/core';
 import { transaction } from './db.js';
@@ -40,7 +40,7 @@ export class SqliteRelay {
 
   #auth({ shopId, shopCode, deviceId }) {
     const shop = shopId && this.sql.shop.get(shopId);
-    if (!shop || shop.shop_code !== shopCode) throw new RelayError(401, 'unknown shop or wrong shop code'); // NFR08, NFR09
+    if (!shop || shop.shop_code !== shopCode) throw new RelayError(401, 'unknown shop or wrong shop code');
     const device = this.sql.device.get(shopId, deviceId ?? '');
     if (!device || device.removed) throw new RelayError(403, 'device is not registered to this shop');
     this.sql.touchDevice.run(this.now(), shopId, deviceId);

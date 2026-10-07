@@ -1,4 +1,4 @@
-// Seeded pseudo-random numbers so every scenario is reproducible (FR64, NFR35).
+// Seeded pseudo-random numbers so every scenario is reproducible.
 // mulberry32: small, fast, and good enough for workload generation.
 export function rng(seed) {
   let a = seed >>> 0;

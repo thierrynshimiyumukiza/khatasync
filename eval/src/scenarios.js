@@ -1,4 +1,4 @@
-// Scenario definitions (FR63): hand-written cases from the SRS plus a seeded generator.
+// Scenario definitions: hand-written cases from the SRS plus a seeded generator.
 import { OP } from '@khatasync/core';
 import { rng } from './random.js';
 
@@ -69,7 +69,7 @@ export const handWritten = [
   },
   {
     name: 'three-devices-never-meet',
-    description: 'A, B and C are never online at the same time; the server relays everything (FR48).',
+    description: 'A, B and C are never online at the same time; the server relays everything.',
     devices: ['A', 'B', 'C'],
     steps: [
       ...setup(['A', 'B', 'C'], [product('soap', 'Soap', 40, 4500), product('pen', 'Pen', 20, 1000)]),
@@ -110,7 +110,7 @@ export const handWritten = [
 ];
 
 /**
- * Seeded random workload (FR63, FR64).
+ * Seeded random workload.
  * @param {object} o
  * @param {number} o.seed
  * @param {number} [o.devices] number of devices

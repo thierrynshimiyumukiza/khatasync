@@ -1,4 +1,4 @@
-// Compact wire format for batches of operations (NFR04, decision 0005).
+// Compact wire format for batches of operations (decision 0005).
 //
 // Every operation carries a full vector clock, so a naive encoding grows with the number of
 // devices. Within a batch, operations are sorted by (device, seq), and consecutive operations from
@@ -82,7 +82,7 @@ export function decodeOps(encoded) {
   return ops;
 }
 
-/** Bytes of a batch in the wire format (FR52, FR55). */
+/** Bytes of a batch in the wire format. */
 export function wireSize(ops) {
   return ops.length === 0 ? 0 : new TextEncoder().encode(JSON.stringify(encodeOps(ops))).length;
 }

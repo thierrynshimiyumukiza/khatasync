@@ -1,10 +1,10 @@
 // The app's data layer: a Replica persisted in IndexedDB, plus registration and synchronization.
 //
-// Write order for a local change (FR15, NFR18):
+// Write order for a local change:
 //   1. build the operation;  2. commit it and the clock to IndexedDB;  3. apply it in memory;
 //   4. commit the changed derived records.  Only then is "recorded" shown to the user.
 // If the app stops between 2 and 4, the derived state is older than the log; on the next start
-// this is detected and the derived state is rebuilt from the log (FR26, NFR19).
+// this is detected and the derived state is rebuilt from the log.
 
 import {
   Replica, SyncEngine, OP, opKey, httpTransport, httpRegistration, randomId,
@@ -55,10 +55,10 @@ export class ShopStore {
     this.lastMerge = null;
     this.syncing = false;
     this.serverReachable = null; // result of the last request to the server: true, false or unknown
-    this.deviceLabels = {}; // deviceId -> label, cached from the server's device list (FR19)
+    this.deviceLabels = {}; // deviceId -> label, cached from the server's device list
   }
 
-  /** Open the database and load everything (FR20: works with no network). */
+  /** Open the database and load everything (works with no network). */
   static async open({ indexedDB = globalThis.indexedDB, dbName, baseUrl = '', now = () => Date.now() } = {}) {
     const db = await openDb(indexedDB, dbName);
     const store = new ShopStore({ db, baseUrl, now });
@@ -86,7 +86,7 @@ export class ShopStore {
   async #load() {
     this.device = (await get(this.db, 'device', SELF)) ?? null;
     if (!this.device) {
-      // FR02: a stable unique identifier, created once at first launch.
+      // A stable unique identifier, created once at first launch.
       this.device = { id: SELF, deviceId: randomId(16), label: '', shopId: null, shopCode: null, isOwner: false, createdAt: this.now(), settings: { autoSync: false } };
       await transact(this.db, ['device'], 'readwrite', (tx) => tx.objectStore('device').put(this.device));
     }
@@ -125,7 +125,7 @@ export class ShopStore {
     this.history = history.sort((a, b) => a.startedAt - b.startedAt);
     this.serverClock = serverMeta?.clock ?? {};
 
-    // NFR19: derived state older than the log (interrupted write) → rebuild from the log.
+    // Derived state older than the log (interrupted write) → rebuild from the log.
     if (!derivedMeta || !vc.equal(derivedMeta.clock, clock)) {
       this.replica.rebuild();
       await this.#persistAllDerived();
@@ -145,7 +145,7 @@ export class ShopStore {
     await transact(this.db, ['device'], 'readwrite', (tx) => tx.objectStore('device').put(this.device));
   }
 
-  // ------------------------------------------------------------- registration (FR01, FR03)
+  // ------------------------------------------------------------- registration
 
   async createShop(label) {
     const { shopId, shopCode } = await httpRegistration(this.baseUrl).createShop({ deviceId: this.device.deviceId, label });
@@ -171,7 +171,7 @@ export class ShopStore {
 
   // ------------------------------------------------------------- local changes
 
-  /** Record a change. Resolves only after it is safely stored (FR14, FR15, NFR01, NFR18). */
+  /** Record a change. Resolves only after it is safely stored. */
   async record(type, payload) {
     const op = this.replica.prepare(type, payload);
     await transact(this.db, ['operations', 'clock'], 'readwrite', (tx) => {
@@ -212,10 +212,21 @@ export class ShopStore {
 
   // ------------------------------------------------------------- synchronization
 
-  /** FR51-FR53: what a synchronization would cost. Requires a connection. */
+  /** What a synchronization would cost. Requires a connection. */
   async plan() {
     if (!this.engine) throw new Error('This device is not registered to a shop yet.');
     return this.#reach(() => this.engine.plan());
+  }
+
+  /** Ask the server if it is reachable (a few bytes). Never throws. */
+  async checkServer() {
+    try {
+      const res = await fetch(`${this.baseUrl}/api/health`, { cache: 'no-store' });
+      this.serverReachable = res.ok;
+    } catch {
+      this.serverReachable = false;
+    }
+    return this.serverReachable;
   }
 
   /** Remember whether the server answered, so the UI does not claim it is reachable when it is not. */
@@ -231,7 +242,7 @@ export class ShopStore {
     }
   }
 
-  /** FR42-FR50: run a synchronization the user confirmed (or automatic sync, FR49/FR54). */
+  /** Run a synchronization the user confirmed (or an automatic sync). */
   async sync(plan) {
     if (!this.engine) throw new Error('This device is not registered to a shop yet.');
     if (this.syncing) throw new Error('A synchronization is already running.');
@@ -253,7 +264,7 @@ export class ShopStore {
     return entry;
   }
 
-  // NFR20: received operations are written in one transaction, after they were fully received,
+  // Received operations are written in one transaction, after they were fully received,
   // validated and applied in memory.
   async #persistAfterSync(entry) {
     const newOps = [...this.replica.log.values()].filter((op) => !this.persisted.has(opKey(op)));
@@ -277,18 +288,18 @@ export class ShopStore {
 
   // ------------------------------------------------------------- views used by the UI
 
-  /** FR24: operations recorded here that the server has not accepted yet. */
+  /** Operations recorded here that the server has not accepted yet. */
   get unsyncedCount() {
     const self = this.device.deviceId;
     return Math.max(0, vc.get(this.replica.clock, self) - vc.get(this.serverClock, self));
   }
 
-  /** FR25: time of the last successful synchronization. */
+  /** Time of the last successful synchronization. */
   get lastSuccessfulSync() {
     return [...this.history].reverse().find((h) => h.result === 'ok')?.startedAt ?? null;
   }
 
-  /** FR04. Also caches device labels so sales can show which phone recorded them offline. */
+  /** List the shop's phones. Also caches device labels so sales can show which phone recorded them offline. */
   async listDevices() {
     const devices = await this.transport.listDevices();
     for (const d of devices) this.deviceLabels[d.deviceId] = d.label;
@@ -300,14 +311,14 @@ export class ShopStore {
     return this.transport.removeDevice(deviceId);
   }
 
-  /** FR26: rebuild derived state from the log on request. */
+  /** Rebuild derived state from the log on request. */
   async rebuild() {
     this.replica.rebuild();
     await this.#persistAllDerived();
     this.#emit();
   }
 
-  /** FR60: the operation log and derived summaries as a file. */
+  /** The operation log and derived summaries as a file. */
   exportData() {
     return {
       exportedAt: new Date(this.now()).toISOString(),
@@ -318,7 +329,7 @@ export class ShopStore {
     };
   }
 
-  /** NFR24: stored operations and storage used. */
+  /** Stored operations and storage used. */
   async storageInfo() {
     const estimate = (await globalThis.navigator?.storage?.estimate?.()) ?? {};
     return { operations: this.replica.log.size, usageBytes: estimate.usage ?? null, quotaBytes: estimate.quota ?? null };

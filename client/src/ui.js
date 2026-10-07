@@ -1,4 +1,4 @@
-// Small UI helpers shared by the screens. Plain DOM, no framework (NFR06).
+// Small UI helpers shared by the screens. Plain DOM, no framework.
 import { formatTaka, formatBytes } from '@khatasync/core';
 
 export const taka = formatTaka;
@@ -51,7 +51,7 @@ export function seconds(ms) {
   return s < 60 ? `about ${s} second${s === 1 ? '' : 's'}` : `about ${Math.round(s / 60)} min`;
 }
 
-/** Human name for a device (FR19): this phone, a known label, or a short code. */
+/** Human name for a device: this phone, a known label, or a short code. */
 export function deviceName(store, deviceId) {
   if (deviceId === store.device.deviceId) return 'This phone';
   return store.deviceLabels?.[deviceId] ?? `Phone ${deviceId.slice(0, 4)}`;
@@ -67,7 +67,7 @@ export function toast(message, { error = false, ms = 2600 } = {}) {
   setTimeout(() => el.remove(), ms);
 }
 
-/** NFR17: confirmation that says what will happen. Resolves true or false. */
+/** Confirmation that says what will happen. Resolves true or false. */
 export function confirmDialog({ title, message, ok = 'Confirm', danger = false }) {
   return new Promise((resolve) => {
     const overlay = document.createElement('div');

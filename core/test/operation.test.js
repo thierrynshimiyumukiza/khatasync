@@ -4,7 +4,7 @@ import { parseTaka, formatTaka } from '../src/money.js';
 
 const base = { deviceId: 'devA', clock: {}, deviceTime: 1_700_000_000_000 };
 
-describe('createOperation (FR22, FR28, NFR27)', () => {
+describe('createOperation', () => {
   it('assigns the next sequence number and attaches the incremented clock', () => {
     const { op, clock } = createOperation({
       ...base,
@@ -19,7 +19,7 @@ describe('createOperation (FR22, FR28, NFR27)', () => {
     expect(opKey(op)).toBe('devA#5');
   });
 
-  it('computes line and sale totals itself (FR13)', () => {
+  it('computes line and sale totals itself', () => {
     const { op } = createOperation({
       ...base,
       type: OP.SALE_RECORD,
@@ -29,7 +29,7 @@ describe('createOperation (FR22, FR28, NFR27)', () => {
     expect(op.payload.totalPaisa).toBe(8650);
   });
 
-  it('rejects invalid input instead of creating a bad operation (NFR11)', () => {
+  it('rejects invalid input instead of creating a bad operation', () => {
     const bad = (type, payload) => () => createOperation({ ...base, type, payload });
     expect(bad(OP.STOCK_RECEIPT, { productId: 'p1', qty: -1 })).toThrow(/qty/);
     expect(bad(OP.STOCK_RECEIPT, { productId: 'p1', qty: 1.5 })).toThrow(/qty/);
@@ -40,7 +40,7 @@ describe('createOperation (FR22, FR28, NFR27)', () => {
   });
 });
 
-describe('validateOperation (FR22, NFR11, NFR33)', () => {
+describe('validateOperation', () => {
   const valid = () =>
     createOperation({ ...base, type: OP.PRODUCT_DEACTIVATE, payload: { productId: 'p1' } }).op;
 
@@ -67,7 +67,7 @@ describe('validateOperation (FR22, NFR11, NFR33)', () => {
   });
 });
 
-describe('money (FR70)', () => {
+describe('money', () => {
   it('parses taka input into whole paisa', () => {
     expect(parseTaka('12')).toBe(1200);
     expect(parseTaka('12.5')).toBe(1250);

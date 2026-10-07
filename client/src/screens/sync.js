@@ -1,5 +1,5 @@
-// Synchronize (FR42, FR51-FR57, FR40, FR69). The cost is shown on the same screen as the button
-// that spends it (NFR15), in ordinary words (NFR16), and nothing is sent until the user confirms (FR54).
+// Synchronize. The cost is shown on the same screen as the button
+// that spends it, in ordinary words, and nothing is sent until the user confirms.
 import { esc, bytes, seconds, timeAgo, busy, friendlyError } from '../ui.js';
 import { listProducts } from '@khatasync/core';
 
@@ -93,7 +93,7 @@ export function mount(root, ctx) {
         error = null;
         result = null;
         try {
-          plan = await store.plan(); // FR43, FR51-FR53
+          plan = await store.plan();
         } catch (err) {
           plan = null;
           error = friendlyError(err);
@@ -104,7 +104,7 @@ export function mount(root, ctx) {
     if (t.hasAttribute('data-confirm')) {
       busy(t, async () => {
         try {
-          result = await store.sync(plan); // FR54: only after confirmation
+          result = await store.sync(plan); // Only after confirmation
           plan = null;
           error = null;
           store.listDevices().catch(() => {}); // refresh phone names shown on sales

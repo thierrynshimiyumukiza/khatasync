@@ -1,4 +1,4 @@
-// Sales of a day (FR18) with the phone that recorded each one (FR19), and reversal (FR17).
+// Sales of a day with the phone that recorded each one, and reversal.
 import { salesBetween, OP } from '@khatasync/core';
 import { esc, taka, clockTime, dayRange, todayString, deviceName, confirmDialog, toast } from '../ui.js';
 

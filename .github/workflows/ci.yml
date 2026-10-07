@@ -1,4 +1,4 @@
-# NFR35: the automated tests run on every change pushed to the repository.
+# The automated tests run on every change pushed to the repository.
 name: CI
 
 on:

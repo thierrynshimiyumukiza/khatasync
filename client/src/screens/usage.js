@@ -1,4 +1,4 @@
-// Data usage (FR49, FR50, FR55, FR56) and storage (NFR24).
+// Data usage and storage.
 import { usageTotals } from '@khatasync/core';
 import { esc, bytes, dateTime, seconds } from '../ui.js';
 
@@ -38,7 +38,7 @@ export function render(ctx) {
 }
 
 export function mount(root, ctx) {
-  root.querySelector('#auto-sync').addEventListener('change', (e) => ctx.store.setSetting('autoSync', e.target.checked)); // FR49
+  root.querySelector('#auto-sync').addEventListener('change', (e) => ctx.store.setSetting('autoSync', e.target.checked));
   ctx.store.storageInfo().then((info) => {
     root.querySelector('#storage-info').innerHTML = `
       <div class="stat"><span class="muted">Entries stored</span><b>${info.operations}</b></div>

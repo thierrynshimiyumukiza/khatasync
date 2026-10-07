@@ -1,6 +1,6 @@
 // IndexedDB storage for the device (SRS 6.2.1). The object stores match the SRS table.
 // Every write that must survive a power cut completes its transaction before the caller continues
-// (FR15, NFR18).
+//.
 
 export const DB_NAME = 'khatasync';
 export const DB_VERSION = 1;

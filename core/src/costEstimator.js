@@ -1,4 +1,4 @@
-// Data and time cost of a synchronization, shown before any data is spent (FR51-FR57).
+// Data and time cost of a synchronization, shown before any data is spent.
 
 import { wireSize } from './wire.js';
 
@@ -20,7 +20,7 @@ export function averageOpSize(history, sampleOps = [], serverAvg = null) {
   return serverAvg;
 }
 
-/** Bytes per millisecond measured over the most recent successful synchronizations (FR53). */
+/** Bytes per millisecond measured over the most recent successful synchronizations. */
 export function measuredThroughput(history) {
   const recent = successful(history)
     .filter((h) => h.durationMs > 0 && h.bytesSent + h.bytesReceived > 0)
@@ -33,9 +33,9 @@ export function measuredThroughput(history) {
 
 /**
  * @param {object} p
- * @param {object[]} p.toSend operations selected for transfer (their size is measured, FR52)
- * @param {number} p.receiveCount operations to receive, from the clocks (FR51)
- * @param {object[]} p.history synchronization history (FR50)
+ * @param {object[]} p.toSend operations selected for transfer (their size is measured)
+ * @param {number} p.receiveCount operations to receive, from the clocks
+ * @param {object[]} p.history synchronization history
  * @param {object[]} [p.sampleOps] local operations used to estimate size before any history exists
  * @param {number|null} [p.serverAvgOpBytes] average operation size reported by the server
  */
@@ -51,12 +51,12 @@ export function estimateCost({ toSend, receiveCount, history, sampleOps = [], se
     sendBytes,
     receiveBytes,
     totalBytes,
-    // FR57: no time estimate until one synchronization has been measured.
+    // No time estimate until one synchronization has been measured.
     timeMs: throughput === null || totalBytes === null ? null : Math.round(totalBytes / throughput),
   };
 }
 
-/** FR56: data used today and this month. */
+/** Data used today and this month. */
 export function usageTotals(history, now = Date.now()) {
   const d = new Date(now);
   const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();

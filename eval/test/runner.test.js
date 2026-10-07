@@ -4,7 +4,7 @@ import { handWritten, generateScenario } from '../src/scenarios.js';
 
 const byName = Object.fromEntries(handWritten.map((s) => [s.name, s]));
 
-describe('evaluation harness (FR63-FR67)', () => {
+describe('evaluation harness', () => {
   it('Problem Statement: CRDT keeps both sales, LWW loses one', async () => {
     const [crdt, lww] = await compareModes(byName['problem-statement']);
     expect(crdt).toMatchObject({ converged: true, correct: true, salesCreated: 2, salesLost: 0, duplicateApplications: 0 });
@@ -19,7 +19,7 @@ describe('evaluation harness (FR63-FR67)', () => {
     }
   });
 
-  it('runs deterministically: same scenario, same result (FR64)', async () => {
+  it('runs deterministically: same scenario, same result', async () => {
     const s = generateScenario({ seed: 42, devices: 4, actions: 150, maxSkewMs: 600_000 });
     for (const mode of ['crdt', 'lww']) {
       expect(await runScenario(s, mode)).toEqual(await runScenario(s, mode));

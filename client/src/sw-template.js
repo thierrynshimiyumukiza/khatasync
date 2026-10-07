@@ -1,4 +1,4 @@
-// KhataSync service worker (FR20). Generated into dist/sw.js at build time.
+// KhataSync service worker. Generated into dist/sw.js at build time.
 // The application shell is served cache-first so the app opens with no network.
 // /api requests always go to the network: data lives in IndexedDB, not in this cache.
 

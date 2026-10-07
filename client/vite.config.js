@@ -6,8 +6,8 @@ import { createHash } from 'node:crypto';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-// Emits dist/sw.js with the exact list of built files to cache (FR20). Hand-written instead of a
-// plugin library so the service worker stays small and easy to explain (NFR06).
+// Emits dist/sw.js with the exact list of built files to cache. Hand-written instead of a
+// plugin library so the service worker stays small and easy to explain.
 function serviceWorker() {
   return {
     name: 'khatasync-service-worker',

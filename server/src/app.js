@@ -1,5 +1,5 @@
 // HTTP API of the synchronization server (SRS Table 6.2). All routes live under /api so the
-// built client can be served from the same origin (a service worker needs a secure origin, NFR07).
+// built client can be served from the same origin (a service worker needs a secure origin).
 
 import express from 'express';
 import { existsSync } from 'node:fs';
@@ -45,13 +45,13 @@ export function createApp(relay, { staticDir } = {}) {
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
-  // FR01
+  // Create a shop
   app.post('/api/shop', handle(async (req) => {
     requireId(req.body?.deviceId, 'deviceId');
     return relay.createShop({ deviceId: req.body.deviceId, label: cleanLabel(req.body.label) });
   }));
 
-  // FR03
+  // Join a shop
   app.post('/api/shop/join', handle(async (req) => {
     const { shopId, shopCode, deviceId, label } = req.body ?? {};
     requireId(shopId, 'shopId');
@@ -60,10 +60,10 @@ export function createApp(relay, { staticDir } = {}) {
     return relay.joinShop({ shopId, shopCode, deviceId, label: cleanLabel(label) });
   }));
 
-  // FR43
+  // Server clock, checked before anything is transferred
   app.get('/api/sync/clock', handle(async (req) => relay.getClock(authFrom(req))));
 
-  // FR44, FR46. Clients may send the compact wire format (enc: 'w1') or plain operations.
+  // Push. Clients may send the compact wire format (enc: 'w1') or plain operations.
   app.post('/api/sync/push', handle(async (req) => {
     let ops = req.body?.ops;
     if (req.body?.enc === 'w1') {
@@ -76,13 +76,13 @@ export function createApp(relay, { staticDir } = {}) {
     return relay.push(authFrom(req), ops, { bytesIn: Number(req.get('content-length') ?? 0) });
   }));
 
-  // FR45
+  // Pull
   app.post('/api/sync/pull', handle(async (req) => {
     const result = await relay.pull(authFrom(req), req.body?.clock);
     return req.body?.enc === 'w1' ? { ...result, enc: 'w1', ops: encodeOps(result.ops) } : result;
   }));
 
-  // FR04, FR05
+  // Device list and removal
   app.get('/api/devices', handle(async (req) => relay.listDevices(authFrom(req))));
   app.delete('/api/devices/:deviceId', handle(async (req) => {
     requireId(req.params.deviceId, 'deviceId');

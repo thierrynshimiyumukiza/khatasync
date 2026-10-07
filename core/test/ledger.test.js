@@ -12,7 +12,7 @@ const exchange = (a, b) => {
 };
 
 describe('Problem Statement example (Table 2.1)', () => {
-  it('keeps both offline sales and flags the oversell (FR34, FR69)', () => {
+  it('keeps both offline sales and flags the oversell', () => {
     const owner = replica('A');
     const staff = replica('B');
     owner.record(OP.PRODUCT_CREATE, { productId: 'rice', name: 'Rice 1kg', unit: 'pack', pricePaisa: 9000, openingQty: 12 });
@@ -32,7 +32,7 @@ describe('Problem Statement example (Table 2.1)', () => {
     }
     expect(fingerprint(owner.ledger)).toBe(fingerprint(staff.ledger));
 
-    // The warning clears once a receipt brings stock back to zero or above (FR69).
+    // The warning clears once a receipt brings stock back to zero or above.
     owner.record(OP.STOCK_RECEIPT, { productId: 'rice', qty: 10 });
     expect(oversoldProducts(owner.ledger)).toEqual([]);
     expect(stockOf(owner.ledger, 'rice')).toBe(9);
@@ -40,7 +40,7 @@ describe('Problem Statement example (Table 2.1)', () => {
 });
 
 describe('ledger rules', () => {
-  it('derives stock from opening, receipts, losses and sales (FR12)', () => {
+  it('derives stock from opening, receipts, losses and sales', () => {
     const r = replica('A');
     r.record(OP.PRODUCT_CREATE, { productId: 'p', name: 'Tea', unit: 'cup', pricePaisa: 1000, openingQty: 20 });
     r.record(OP.STOCK_RECEIPT, { productId: 'p', qty: 5 });
@@ -49,7 +49,7 @@ describe('ledger rules', () => {
     expect(stockOf(r.ledger, 'p')).toBe(19);
   });
 
-  it('reverses a sale without deleting it, and only once under concurrent reversals (FR17)', () => {
+  it('reverses a sale without deleting it, and only once under concurrent reversals', () => {
     const a = replica('A');
     const b = replica('B');
     a.record(OP.PRODUCT_CREATE, { productId: 'p', name: 'Soap', unit: 'bar', pricePaisa: 4500, openingQty: 10 });
@@ -66,7 +66,7 @@ describe('ledger rules', () => {
     expect(fingerprint(a.ledger)).toBe(fingerprint(b.ledger));
   });
 
-  it('resolves concurrent price edits deterministically, later causal edit wins (FR39)', () => {
+  it('resolves concurrent price edits deterministically, later causal edit wins', () => {
     const a = replica('A');
     const b = replica('B');
     a.record(OP.PRODUCT_CREATE, { productId: 'p', name: 'Egg', unit: 'pcs', pricePaisa: 1200, openingQty: 0 });
@@ -83,7 +83,7 @@ describe('ledger rules', () => {
     expect(listProducts(b.ledger)[0].pricePaisa).toBe(1250);
   });
 
-  it('hides deactivated products from the sale list but keeps them in the ledger (FR08)', () => {
+  it('hides deactivated products from the sale list but keeps them in the ledger', () => {
     const r = replica('A');
     r.record(OP.PRODUCT_CREATE, { productId: 'p', name: 'Pen', unit: 'pcs', pricePaisa: 1000, openingQty: 1 });
     r.record(OP.PRODUCT_DEACTIVATE, { productId: 'p' });
@@ -91,7 +91,7 @@ describe('ledger rules', () => {
     expect(listProducts(r.ledger, { includeInactive: true })).toHaveLength(1);
   });
 
-  it('summarises sales for a day, excluding reversed sales from totals (FR18, FR58)', () => {
+  it('summarises sales for a day, excluding reversed sales from totals', () => {
     let t = 1000;
     const r = new Replica({ deviceId: 'A', now: () => (t += 10) });
     r.record(OP.PRODUCT_CREATE, { productId: 'p', name: 'Pen', unit: 'pcs', pricePaisa: 1000, openingQty: 9 });
@@ -106,10 +106,10 @@ describe('ledger rules', () => {
   });
 });
 
-describe('CRDT properties over random multi-device histories (NFR29)', () => {
+describe('CRDT properties over random multi-device histories', () => {
   const histories = fc.array(actionArb, { minLength: 1, maxLength: 60 });
 
-  it('converges whatever the delivery order, with duplicates (FR35, FR36, FR41)', () => {
+  it('converges whatever the delivery order, with duplicates', () => {
     fc.assert(
       fc.property(histories, fc.array(fc.integer(), { minLength: 1, maxLength: 50 }), fc.nat(9), (actions, keys, chunk) => {
         const devices = runHistory(actions);
@@ -135,7 +135,7 @@ describe('CRDT properties over random multi-device histories (NFR29)', () => {
     );
   });
 
-  it('loses no operation and derives the correct stock (FR12, FR34, FR37)', () => {
+  it('loses no operation and derives the correct stock', () => {
     fc.assert(
       fc.property(histories, (actions) => {
         const devices = runHistory(actions);
@@ -151,7 +151,7 @@ describe('CRDT properties over random multi-device histories (NFR29)', () => {
     );
   });
 
-  it('converges when several devices reverse the same sales concurrently (FR17, FR41)', () => {
+  it('converges when several devices reverse the same sales concurrently', () => {
     fc.assert(
       fc.property(
         fc.array(fc.tuple(fc.nat(2), fc.nat(4)), { minLength: 1, maxLength: 12 }),
@@ -179,7 +179,7 @@ describe('CRDT properties over random multi-device histories (NFR29)', () => {
     );
   });
 
-  it('converges with three or more devices editing the same field concurrently (FR39)', () => {
+  it('converges with three or more devices editing the same field concurrently', () => {
     fc.assert(
       fc.property(
         fc.array(fc.record({ device: fc.nat(3), exchange: fc.boolean(), to: fc.nat(3), price: fc.integer({ min: 1, max: 99 }) }), {
@@ -208,7 +208,7 @@ describe('CRDT properties over random multi-device histories (NFR29)', () => {
     );
   });
 
-  it('merging is commutative and associative over batches (FR36)', () => {
+  it('merging is commutative and associative over batches', () => {
     fc.assert(
       fc.property(histories, fc.array(fc.integer(), { minLength: 1 }), (actions, keys) => {
         const ops = allOps(runHistory(actions));

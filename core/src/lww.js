@@ -1,9 +1,9 @@
-// Last-write-wins synchronization: the baselines KhataSync is evaluated against (FR61).
+// Last-write-wins synchronization: the baselines KhataSync is evaluated against.
 //
 // Two variants, both replicating whole records where the later device timestamp wins
 // (ties broken by device identifier):
 //
-//  - 'list' (FR61 as specified): each product's details are one record, each product's stock
+//  - 'list' (as specified in the SRS): each product's details are one record, each product's stock
 //    is one record holding an absolute quantity, and the shop's list of sales is one record.
 //    This is how a naive sync tool treats an app's data.
 //  - 'doc' (stronger baseline): as above, but every sale is its own record, the way a
@@ -11,7 +11,7 @@
 //    an absolute number, still is.
 //
 // Local actions use the same operation format as the CRDT replica, so every mode receives
-// identical inputs in the evaluation (FR62).
+// identical inputs in the evaluation.
 
 import { createOperation, opKey, refKey, OP } from './operation.js';
 

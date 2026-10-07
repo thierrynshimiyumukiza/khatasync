@@ -1,6 +1,6 @@
 // Reference implementation of the synchronization server's behaviour, held in memory.
 // The Express/SQLite server implements the same contract and is checked by the same tests.
-// The relay stores and forwards operations; it never merges or reorders them (FR46).
+// The relay stores and forwards operations; it never merges or reorders them.
 
 import * as vc from './vectorClock.js';
 import { validateOperation, opKey } from './operation.js';
@@ -45,7 +45,7 @@ export function acceptBatch(ops, highestSeq, insert) {
     }
     const top = next.get(op.deviceId) ?? highestSeq(op.deviceId);
     if (op.seq <= top) {
-      result.duplicates += 1; // FR35/FR47: a repeated push is a no-op
+      result.duplicates += 1; // A repeated push is a no-op
     } else if (op.seq === top + 1) {
       insert(op);
       next.set(op.deviceId, op.seq);
@@ -66,14 +66,14 @@ export class MemoryRelay {
 
   #auth({ shopId, shopCode, deviceId }) {
     const shop = this.shops.get(shopId);
-    if (!shop || shop.shopCode !== shopCode) throw new RelayError(401, 'unknown shop or wrong shop code'); // NFR08, NFR09
+    if (!shop || shop.shopCode !== shopCode) throw new RelayError(401, 'unknown shop or wrong shop code');
     const device = shop.devices.get(deviceId);
     if (!device || device.removed) throw new RelayError(403, 'device is not registered to this shop');
     device.lastSeenAt = this.now();
     return { shop, device };
   }
 
-  /** FR01: create a shop; the creating device becomes the owner device. */
+  /** Create a shop; the creating device becomes the owner device. */
   async createShop({ deviceId, label }) {
     const shopId = randomId();
     const shopCode = randomShopCode();
@@ -87,7 +87,7 @@ export class MemoryRelay {
     return { shopId, shopCode, clock: {} };
   }
 
-  /** FR03: join an existing shop with its identifier and code. */
+  /** Join an existing shop with its identifier and code. */
   async joinShop({ shopId, shopCode, deviceId, label }) {
     const shop = this.shops.get(shopId);
     if (!shop || shop.shopCode !== shopCode) throw new RelayError(401, 'unknown shop or wrong shop code');
@@ -99,13 +99,13 @@ export class MemoryRelay {
     return { clock: { ...shop.clock } };
   }
 
-  /** FR43: the server clock, plus the stable clock every active device has reached (FR72). */
+  /** The server clock, plus the stable clock every active device has reached. */
   async getClock(auth) {
     const { shop } = this.#auth(auth);
     return { clock: { ...shop.clock }, stableClock: stableClockOf(shop), avgOpBytes: averageWireSize([...shop.ops.values()]) };
   }
 
-  /** FR44, FR46: store operations the server does not have; ignore duplicates. */
+  /** Store operations the server does not have; ignore duplicates. */
   async push(auth, ops) {
     const { shop } = this.#auth(auth);
     const result = acceptBatch(
@@ -119,7 +119,7 @@ export class MemoryRelay {
     return { ...result, clock: { ...shop.clock } };
   }
 
-  /** FR45: operations the device has not seen, in a stable order. */
+  /** Operations the device has not seen, in a stable order. */
   async pull(auth, clock) {
     const { shop, device } = this.#auth(auth);
     device.knownClock = vc.merge(device.knownClock, clock);
@@ -129,7 +129,6 @@ export class MemoryRelay {
     return { ops: structuredClone(ops), clock: { ...shop.clock } };
   }
 
-  /** FR04 */
   async listDevices(auth) {
     const { shop } = this.#auth(auth);
     return [...shop.devices.values()]
@@ -137,7 +136,7 @@ export class MemoryRelay {
       .map(({ deviceId, label, joinedAt, lastSeenAt }) => ({ deviceId, label, joinedAt, lastSeenAt, owner: deviceId === shop.ownerDeviceId }));
   }
 
-  /** FR05: only the owner device may remove a device; its operations stay in the ledger. */
+  /** Only the owner device may remove a device; its operations stay in the ledger. */
   async removeDevice(auth, deviceId) {
     const { shop } = this.#auth(auth);
     if (auth.deviceId !== shop.ownerDeviceId) throw new RelayError(403, 'only the owner device can remove devices');
@@ -149,7 +148,7 @@ export class MemoryRelay {
   }
 }
 
-/** Average wire size per operation over the most recent operations (fallback estimate, FR52). */
+/** Average wire size per operation over the most recent operations (fallback estimate). */
 export function averageWireSize(ops, sample = 200) {
   if (ops.length === 0) return null;
   const recent = ops.slice(-sample);

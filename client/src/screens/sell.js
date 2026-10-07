@@ -1,5 +1,5 @@
-// Record sale (FR13-FR16, NFR13): tap products, set quantities on the keypad, confirm.
-// The sale is shown as recorded only after it is stored on the phone (FR15).
+// Record sale: tap products, set quantities on the keypad, confirm.
+// The sale is shown as recorded only after it is stored on the phone.
 import { listProducts, OP, parseTaka } from '@khatasync/core';
 import { esc, taka, toast, inputDialog } from '../ui.js';
 
@@ -124,7 +124,7 @@ export function mount(root, ctx) {
       if (input !== null) {
         const paisa = parseTaka(input);
         if (paisa === null) toast('Enter a price like 45 or 45.50', { error: true });
-        else line.pricePaisa = paisa; // FR16: recorded with this sale only
+        else line.pricePaisa = paisa; // Recorded with this sale only
       }
     }
     if (t.hasAttribute('data-cancel')) reset();

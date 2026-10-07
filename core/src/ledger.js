@@ -1,21 +1,21 @@
-// The ledger: derived state built by applying operations (FR12, FR34-FR41, FR69).
+// The ledger: derived state built by applying operations.
 //
 // Design (see docs/decisions/0002-op-based-crdt.md):
-//  - Sales are a grow-only set keyed by operation identity (FR37). A sale is never removed;
-//    a reversal only marks it (FR17).
-//  - Stock is never stored as one replicated number (FR38). Per product we keep monotone
+//  - Sales are a grow-only set keyed by operation identity. A sale is never removed;
+//    a reversal only marks it.
+//  - Stock is never stored as one replicated number. Per product we keep monotone
 //    counters keyed by device: `inc` (opening stock, receipts), `dec` (sales, losses) and
 //    `ret` (quantities returned by reversals, keyed by the device of the reversed sale).
 //    quantity = sum(inc) - sum(dec) + sum(ret).
 //  - Editable product fields are registers holding (value, clock, deviceId). A causally later
-//    write wins; concurrent writes are ordered by device identifier (FR39).
+//    write wins; concurrent writes are ordered by device identifier.
 //
 // Every operation's effect is deterministic and commutes with the effect of any concurrent
-// operation, and the Replica applies each operation exactly once in causal order (FR32, FR35).
+// operation, and the Replica applies each operation exactly once in causal order.
 // Therefore every replica that has applied the same set of operations holds an identical
-// ledger, whatever order the operations arrived in (FR36, FR41).
+// ledger, whatever order the operations arrived in.
 //
-// The state is a plain JSON-serializable object so it can be checkpointed (FR72).
+// The state is a plain JSON-serializable object so it can be checkpointed.
 
 import * as vc from './vectorClock.js';
 import { OP, opKey, refKey } from './operation.js';
@@ -35,7 +35,7 @@ function stockEntry(ledger, productId) {
 }
 
 /**
- * FR39: does a write by `op` replace the register `current`?
+ * Does a write by `op` replace the register `current`?
  *
  * Writes are ordered by (sum of vector clock entries, device identifier). If a happened before
  * b then sum(a) < sum(b), so a causally later write always wins. Unlike "causal order, else
@@ -59,7 +59,7 @@ function setField(product, field, value, op) {
 
 /**
  * Apply one operation to the ledger in place.
- * Returns the identifiers of products whose stock changed (used by FR40).
+ * Returns the identifiers of products whose stock changed (shown in the merge report).
  */
 export function applyOperation(ledger, op) {
   const p = op.payload;
@@ -130,7 +130,7 @@ export function applyOperation(ledger, op) {
 
 // ---------------------------------------------------------------- views
 
-/** FR12: derived stock quantity. */
+/** Derived stock quantity. */
 export function stockOf(ledger, productId) {
   const s = ledger.stock[productId];
   if (!s) return 0;
@@ -143,7 +143,7 @@ function fieldValues(product) {
   return out;
 }
 
-/** FR11, FR59: products with their current derived stock. */
+/** Products with their current derived stock. */
 export function listProducts(ledger, { includeInactive = false } = {}) {
   return Object.values(ledger.products)
     .map((product) => {
@@ -154,14 +154,14 @@ export function listProducts(ledger, { includeInactive = false } = {}) {
     .sort((a, b) => a.name.localeCompare(b.name) || a.productId.localeCompare(b.productId));
 }
 
-/** FR69: products whose derived stock is below zero. */
+/** Products whose derived stock is below zero. */
 export function oversoldProducts(ledger) {
   return listProducts(ledger, { includeInactive: true })
     .filter((p) => p.qty < 0)
     .map((p) => ({ productId: p.productId, name: p.name, qty: p.qty, oversoldBy: -p.qty }));
 }
 
-/** FR18, FR58: sales whose device time falls in [from, to). Reversed sales are excluded from totals. */
+/** Sales whose device time falls in [from, to). Reversed sales are excluded from totals. */
 export function salesBetween(ledger, from, to) {
   const sales = Object.entries(ledger.sales)
     .filter(([, s]) => s.deviceTime >= from && s.deviceTime < to)
@@ -179,7 +179,7 @@ export function salesBetween(ledger, from, to) {
 }
 
 /**
- * Canonical JSON of the whole ledger with sorted keys. Two replicas have converged (FR41)
+ * Canonical JSON of the whole ledger with sorted keys. Two replicas have converged
  * exactly when their fingerprints are equal.
  */
 export function fingerprint(ledger) {

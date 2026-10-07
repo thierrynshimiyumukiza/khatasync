@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Synchronization relay: stores and forwards operations, never merges (FR46).",
+  "description": "Synchronization relay: stores and forwards operations, never merges.",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js"

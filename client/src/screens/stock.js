@@ -1,4 +1,4 @@
-// Stock (FR09, FR10, FR59, FR69): record arrivals and losses; negative stock is highlighted.
+// Stock: record arrivals and losses; negative stock is highlighted.
 import { listProducts, OP, LOSS_REASONS } from '@khatasync/core';
 import { esc, toast } from '../ui.js';
 import { oversoldBanner } from './home.js';
@@ -74,8 +74,8 @@ export function mount(root, ctx) {
       err.textContent = 'Enter a whole number greater than 0.';
       return;
     }
-    if (view.kind === 'receipt') await ctx.store.record(OP.STOCK_RECEIPT, { productId: view.productId, qty }); // FR09
-    else await ctx.store.record(OP.STOCK_LOSS, { productId: view.productId, qty, reason: data.reason }); // FR10
+    if (view.kind === 'receipt') await ctx.store.record(OP.STOCK_RECEIPT, { productId: view.productId, qty });
+    else await ctx.store.record(OP.STOCK_LOSS, { productId: view.productId, qty, reason: data.reason });
     toast('Stock updated');
     Object.assign(view, { productId: null, kind: null });
     draw();

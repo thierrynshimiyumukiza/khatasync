@@ -10,7 +10,7 @@ export const actionArb = fc.record({
   b: fc.nat(1000),
 });
 
-/** Deterministic device clock so histories are reproducible (FR64). */
+/** Deterministic device clock so histories are reproducible. */
 export function fakeNow(start = 1_700_000_000_000) {
   let t = start;
   return () => (t += 1000);
@@ -78,7 +78,7 @@ export function permute(list, keys) {
     .map((x) => x.item);
 }
 
-/** Independent oracle for FR12: stock computed directly from the set of operations. */
+/** Independent oracle for stock computed directly from the set of operations. */
 export function expectedStock(ops) {
   const stock = {};
   const add = (p, n) => (stock[p] = (stock[p] ?? 0) + n);

@@ -1,4 +1,4 @@
-// Reports (FR58 daily summary, FR59 stock report, FR60 export).
+// Reports: daily summary, stock report and export.
 import { salesBetween, listProducts, formatTaka } from '@khatasync/core';
 import { esc, taka, dayRange, todayString, confirmDialog, toast } from '../ui.js';
 

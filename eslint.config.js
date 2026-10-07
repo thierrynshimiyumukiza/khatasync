@@ -15,7 +15,7 @@ export default [
     },
   },
   {
-    // core/ must run unchanged in Node, the browser and the evaluation harness (NFR26),
+    // core/ must run unchanged in Node, the browser and the evaluation harness,
     // so it may only use globals that exist in all three.
     files: ['core/**/*.js'],
     languageOptions: { globals: { ...globals['shared-node-browser'] } },

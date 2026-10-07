@@ -1,4 +1,4 @@
-// Merge lab (FR62, FR71): two virtual phones in the browser running the Problem Statement
+// Merge lab: two virtual phones in the browser running the Problem Statement
 // scenario under KhataSync (CRDT) and under last-write-wins, side by side, with no network.
 // It uses the same core code as the real app and the evaluation harness.
 import {

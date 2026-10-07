@@ -1,7 +1,7 @@
 // Vector clocks (Fidge 1988, Mattern 1989): a plain map from device identifier to the
 // highest sequence number seen from that device. Missing entries mean 0.
 // Clocks are treated as immutable values: every function returns a new object.
-// FR27-FR31, FR33. No wall-clock time is used anywhere in this module.
+// No wall-clock time is used anywhere in this module.
 
 /** @typedef {Record<string, number>} VectorClock */
 
@@ -13,12 +13,12 @@ export function get(clock, deviceId) {
   return clock[deviceId] ?? 0;
 }
 
-/** FR28: raise the local entry by one. */
+/** Raise the local entry by one. */
 export function increment(clock, deviceId) {
   return { ...clock, [deviceId]: get(clock, deviceId) + 1 };
 }
 
-/** FR29: element-wise maximum. Commutative, associative and idempotent. */
+/** Element-wise maximum. Commutative, associative and idempotent. */
 export function merge(a, b) {
   const out = { ...a };
   for (const [deviceId, seq] of Object.entries(b)) {
@@ -44,7 +44,7 @@ export function happenedBefore(a, b) {
   return lessOrEqual(a, b) && !lessOrEqual(b, a);
 }
 
-/** FR31: neither clock is less than or equal to the other. */
+/** Neither clock is less than or equal to the other. */
 export function concurrent(a, b) {
   return !lessOrEqual(a, b) && !lessOrEqual(b, a);
 }
@@ -63,7 +63,7 @@ export function compare(a, b) {
 
 /**
  * Sum of all entries. If a happened before b then sum(a) < sum(b), so ordering by the sum
- * (with a tie-breaker) gives a total order that respects causality (used by FR39).
+ * (with a tie-breaker) gives a total order that respects causality. Used for product field conflicts.
  */
 export function sum(clock) {
   let s = 0;
@@ -71,7 +71,7 @@ export function sum(clock) {
   return s;
 }
 
-/** Element-wise minimum over a list of clocks (used for checkpoints, FR72). */
+/** Element-wise minimum over a list of clocks (used for checkpoints). */
 export function meet(clocks) {
   if (clocks.length === 0) return {};
   const devices = new Set(clocks.flatMap((c) => Object.keys(c)));
@@ -84,7 +84,7 @@ export function meet(clocks) {
 }
 
 /**
- * FR30, FR51 and SRS 8.1.6: number of operations `have` is missing compared with `want`.
+ * Number of operations `have` is missing compared with `want`.
  * Sequence numbers from each device have no gaps, so the count follows from the clocks alone.
  */
 export function missingCount(have, want) {

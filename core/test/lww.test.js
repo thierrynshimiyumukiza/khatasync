@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { LwwReplica, LwwRelay, syncLww } from '../src/lww.js';
 import { OP } from '../src/operation.js';
 
-describe('last-write-wins baseline (FR61)', () => {
+describe('last-write-wins baseline', () => {
   it('reproduces the Problem Statement failure: concurrent sales are silently lost', () => {
     let t = 1_000;
     const tick = () => (t += 1000);

@@ -1,4 +1,4 @@
-// Devices (FR03, FR04, FR05): how to add a phone, the phones in this shop, and removal by the owner.
+// Devices: how to add a phone, the phones in this shop, and removal by the owner.
 import { esc, timeAgo, confirmDialog, toast, friendlyError } from '../ui.js';
 
 export function render(ctx) {

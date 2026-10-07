@@ -30,6 +30,7 @@ const app = document.getElementById('app');
 let store;
 let current = null;
 let online = navigator.onLine;
+let updateReady = false;
 
 function parseRoute() {
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
@@ -81,16 +82,20 @@ function route() {
     <main id="main" tabindex="-1">${screen.render(ctx)}</main>
     ${store.registered ? tabs(name) : ''}`;
   screen.mount?.(app.querySelector('main'), ctx);
+  if (updateReady) showUpdateBanner();
   window.scrollTo(0, 0);
 }
 
 async function autoSync() {
-  // FR49: only when the user turned it on; FR54 allows syncing without confirmation then.
+  // Only when the user turned it on; then no confirmation is asked.
   if (!store.registered || !store.settings.autoSync || store.syncing) return;
   try {
     const entry = await store.sync();
-    if (entry.opsReceived || entry.opsSent) toast(`Synced automatically: ${entry.opsSent} sent, ${entry.opsReceived} received`);
-    if (entry.merge?.oversold?.length) toast('Check stock: some products were oversold', { error: true, ms: 5000 });
+    // Warn only when this sync changed the stock of an oversold product, not on every sync.
+    const changed = new Set(entry.merge?.changedProducts ?? []);
+    const newlyOversold = (entry.merge?.oversold ?? []).filter((p) => changed.has(p.productId));
+    if (newlyOversold.length) toast(`Check stock: ${newlyOversold.map((p) => p.name).join(', ')} oversold`, { error: true, ms: 5000 });
+    else if (entry.opsReceived || entry.opsSent) toast(`Synced automatically: ${entry.opsSent} sent, ${entry.opsReceived} received`);
   } catch {
     // Stay quiet: the status bar still shows the time of the last successful sync.
   }
@@ -118,14 +123,35 @@ async function start() {
   });
   setInterval(updateChrome, 30_000); // keeps "synced N min ago" current
 
-  // Ask the browser not to evict our data on low storage (supports NFR18).
+  // Ask the browser not to evict our data on low storage.
   navigator.storage?.persist?.().catch(() => {});
 
   if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    // A new version takes over in the background; offer a reload instead of interrupting a sale.
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController) return;
+      updateReady = true;
+      showUpdateBanner();
+    });
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
   route();
-  if (online) autoSync();
+  if (online) {
+    await store.checkServer(); // one small request, so the status bar is accurate from the start
+    updateChrome();
+    autoSync();
+  }
+}
+
+function showUpdateBanner() {
+  if (document.querySelector('.update-banner')) return;
+  const bar = document.createElement('div');
+  bar.className = 'banner ok update-banner';
+  bar.setAttribute('role', 'status');
+  bar.innerHTML = '<div class="row"><div class="grow">A new version of KhataSync is ready.</div><button class="secondary">Reload</button></div>';
+  bar.querySelector('button').addEventListener('click', () => location.reload());
+  app.querySelector('main')?.prepend(bar);
 }
 
 start();

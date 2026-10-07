@@ -1,6 +1,6 @@
-// Sync inspector (FR71): evaluator-only technical view. Distributed-systems terms are allowed
-// here and nowhere else (NFR16). Two phones that have exchanged everything show the same
-// ledger fingerprint, which makes convergence visible during a demonstration (FR41).
+// Sync inspector: evaluator-only technical view. Distributed-systems terms are allowed
+// here and nowhere else. Two phones that have exchanged everything show the same
+// ledger fingerprint, which makes convergence visible during a demonstration.
 import { fingerprint, vectorClock as vc } from '@khatasync/core';
 import { esc, deviceName, dateTime, confirmDialog, toast } from '../ui.js';
 
@@ -17,7 +17,7 @@ export function render(ctx) {
   const keyList = (keys) => (keys?.length ? keys.map((k) => `<div>${esc(k)}</div>`).join('') : '<div class="muted">none</div>');
   return `
     <h1>Sync inspector</h1>
-    <p class="small muted">Technical view for evaluation (FR71). Shop owners and staff do not need this screen.</p>
+    <p class="small muted">Technical view for evaluation. Shop owners and staff do not need this screen.</p>
     <div class="card">
       <div class="stat"><span class="muted">Merge mode</span><b>CRDT (KhataSync)</b></div>
       <div class="stat"><span class="muted">Device</span><span class="mono">${esc(store.device.deviceId)}</span></div>
@@ -50,7 +50,7 @@ export function render(ctx) {
           : '<p class="muted">No synchronization yet.</p>'
       }
     </div>
-    <div class="actions"><button class="secondary" data-rebuild>Rebuild ledger from log (FR26)</button></div>`;
+    <div class="actions"><button class="secondary" data-rebuild>Rebuild ledger from log</button></div>`;
 }
 
 export function mount(root, ctx) {

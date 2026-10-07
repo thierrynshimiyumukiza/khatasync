@@ -1,14 +1,14 @@
 // A Replica is one device's copy of the shop: its operation log, its vector clock,
 // the causal-delivery buffer and the derived ledger.
 //
-// It is pure and in-memory. Persistence is layered on top by the storage adapters (NFR28);
-// the evaluation harness uses Replicas directly (NFR26).
+// It is pure and in-memory. Persistence is layered on top by the storage adapters;
+// the evaluation harness uses Replicas directly.
 
 import * as vc from './vectorClock.js';
 import { createOperation, validateOperation, opKey } from './operation.js';
 import { emptyLedger, applyOperation, cloneLedger, oversoldProducts } from './ledger.js';
 
-/** FR32: can `op` be applied on top of `clock`? */
+/** Can `op` be applied on top of `clock`? */
 export function isDeliverable(op, clock) {
   if (op.seq !== vc.get(clock, op.deviceId) + 1) return false;
   for (const [deviceId, seq] of Object.entries(op.clock)) {
@@ -20,23 +20,23 @@ export function isDeliverable(op, clock) {
 export class Replica {
   /**
    * @param {object} opts
-   * @param {string} opts.deviceId FR02: stable unique identifier of this replica
-   * @param {() => number} [opts.now] device clock, injectable so simulations are deterministic (FR64)
+   * @param {string} opts.deviceId stable unique identifier of this replica
+   * @param {() => number} [opts.now] device clock, injectable so simulations are deterministic
    */
   constructor({ deviceId, now = () => Date.now() }) {
     this.deviceId = deviceId;
     this.now = now;
-    this.clock = vc.emptyClock(); // what this replica has applied (FR27)
-    this.log = new Map(); // opKey -> op, every applied operation (FR21)
-    this.pending = new Map(); // opKey -> op, received but not yet deliverable (FR32)
+    this.clock = vc.emptyClock(); // what this replica has applied
+    this.log = new Map(); // opKey -> op, every applied operation
+    this.pending = new Map(); // opKey -> op, received but not yet deliverable
     this.ledger = emptyLedger();
-    this.checkpoint = null; // { clock, ledger } (FR72)
-    this.applyCount = new Map(); // opKey -> times applied; must never exceed 1 (FR67 evidence)
+    this.checkpoint = null; // { clock, ledger }
+    this.applyCount = new Map(); // opKey -> times applied; must never exceed 1 (checked by the evaluation)
   }
 
   /**
-   * Restore a replica from persisted state without replaying the log (NFR02).
-   * `ledger` must be the derived state for exactly `clock`; callers rebuild otherwise (NFR19).
+   * Restore a replica from persisted state without replaying the log.
+   * `ledger` must be the derived state for exactly `clock`; callers rebuild otherwise.
    */
   static restore({ deviceId, now, clock, ops = [], pending = [], ledger, checkpoint = null }) {
     const r = new Replica({ deviceId, now });
@@ -48,12 +48,12 @@ export class Replica {
     return r;
   }
 
-  /** Build the next local operation without applying it, so it can be persisted first (FR15). */
+  /** Build the next local operation without applying it, so it can be persisted first. */
   prepare(type, payload) {
     return createOperation({ deviceId: this.deviceId, clock: this.clock, type, payload, deviceTime: this.now() }).op;
   }
 
-  /** Record a local change (FR06-FR19). The operation is applied before it is returned. */
+  /** Record a local change. The operation is applied before it is returned. */
   record(type, payload) {
     const { op } = createOperation({
       deviceId: this.deviceId,
@@ -71,15 +71,15 @@ export class Replica {
     this.applyCount.set(key, (this.applyCount.get(key) ?? 0) + 1);
     const changed = applyOperation(this.ledger, op);
     this.log.set(key, op);
-    this.clock = vc.merge(this.clock, { [op.deviceId]: op.seq }); // FR29
+    this.clock = vc.merge(this.clock, { [op.deviceId]: op.seq });
     return changed;
   }
 
   /**
-   * Receive operations from another replica or the server (FR29, FR32, FR35).
-   * Invalid operations are rejected (NFR11); duplicates are ignored (FR35); operations whose
-   * dependencies are missing wait in the pending buffer until they arrive (FR32).
-   * Returns a merge report (FR40).
+   * Receive operations from another replica or the server.
+   * Invalid operations are rejected; duplicates are ignored; operations whose
+   * dependencies are missing wait in the pending buffer until they arrive.
+   * Returns a merge report.
    */
   receive(ops) {
     const report = { received: ops.length, applied: 0, duplicates: 0, rejected: [], unsupported: 0, changedProducts: [] };
@@ -104,7 +104,7 @@ export class Replica {
     }
     report.changedProducts = [...changed].sort();
     report.pending = this.pending.size;
-    report.oversold = oversoldProducts(this.ledger); // FR69
+    report.oversold = oversoldProducts(this.ledger);
     return report;
   }
 
@@ -134,7 +134,7 @@ export class Replica {
     }
   }
 
-  /** FR30, FR44: operations in this log that a replica with `remoteClock` has not seen. */
+  /** Operations in this log that a replica with `remoteClock` has not seen. */
   opsMissingFrom(remoteClock) {
     const out = [];
     for (const op of this.log.values()) {
@@ -144,8 +144,8 @@ export class Replica {
   }
 
   /**
-   * FR26, NFR19: discard derived state and rebuild it from the log, starting from the
-   * checkpoint when there is one (FR72).
+   * Discard derived state and rebuild it from the log, starting from the
+   * checkpoint when there is one.
    */
   rebuild() {
     const ops = [...this.log.values()];
@@ -165,7 +165,7 @@ export class Replica {
   }
 
   /**
-   * FR72: store the ledger as it was at `stableClock`, a clock every registered device has
+   * Store the ledger as it was at `stableClock`, a clock every registered device has
    * reached. Operations are kept in the log; only the starting point of a rebuild changes.
    */
   takeCheckpoint(stableClock) {

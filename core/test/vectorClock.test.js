@@ -4,18 +4,18 @@ import * as vc from '../src/vectorClock.js';
 
 const clockArb = fc.dictionary(fc.constantFrom('A', 'B', 'C', 'D'), fc.integer({ min: 1, max: 20 }));
 
-describe('vector clock (FR27-FR31)', () => {
-  it('increments only the local entry (FR28)', () => {
+describe('vector clock', () => {
+  it('increments only the local entry', () => {
     const c = vc.increment(vc.increment({}, 'A'), 'B');
     expect(vc.increment(c, 'A')).toEqual({ A: 2, B: 1 });
     expect(c).toEqual({ A: 1, B: 1 }); // immutable
   });
 
-  it('merges with the element-wise maximum (FR29)', () => {
+  it('merges with the element-wise maximum', () => {
     expect(vc.merge({ A: 3, B: 1 }, { B: 4, C: 2 })).toEqual({ A: 3, B: 4, C: 2 });
   });
 
-  it('classifies causal order and concurrency (FR31)', () => {
+  it('classifies causal order and concurrency', () => {
     expect(vc.compare({ A: 1 }, { A: 2 })).toBe('before');
     expect(vc.compare({ A: 2, B: 1 }, { A: 2 })).toBe('after');
     expect(vc.compare({ A: 1, B: 1 }, { B: 1, A: 1 })).toBe('equal');
@@ -23,12 +23,12 @@ describe('vector clock (FR27-FR31)', () => {
     expect(vc.concurrent({ A: 2, B: 1 }, { A: 1, B: 2 })).toBe(true);
   });
 
-  it('counts missing operations from clocks alone (FR51, SRS 8.1.6)', () => {
+  it('counts missing operations from clocks alone', () => {
     expect(vc.missingCount({ A: 3, B: 1 }, { A: 5, B: 1, C: 2 })).toBe(4);
     expect(vc.missingCount({ A: 5 }, { A: 3 })).toBe(0);
   });
 
-  it('computes the element-wise minimum for checkpoints (FR72)', () => {
+  it('computes the element-wise minimum for checkpoints', () => {
     expect(vc.meet([{ A: 3, B: 2 }, { A: 1, B: 5, C: 1 }])).toEqual({ A: 1, B: 2 });
   });
 

@@ -21,8 +21,8 @@ async function shopWith(deviceIds) {
   return { relay, shopId, shopCode, devices };
 }
 
-describe('synchronization protocol (FR42-FR48)', () => {
-  it('converges devices that never connect to each other directly (FR48)', async () => {
+describe('synchronization protocol', () => {
+  it('converges devices that never connect to each other directly', async () => {
     const { devices } = await shopWith(['A', 'B', 'C']);
     const [a, b, c] = devices;
     a.replica.record(OP.PRODUCT_CREATE, { productId: 'p', name: 'Biscuit', unit: 'pack', pricePaisa: 2000, openingQty: 30 });
@@ -36,7 +36,7 @@ describe('synchronization protocol (FR42-FR48)', () => {
     expect(stockOf(a.replica.ledger, 'p')).toBe(21);
   });
 
-  it('transfers only the clocks when both sides are up to date (NFR04)', async () => {
+  it('transfers only the clocks when both sides are up to date', async () => {
     const { devices } = await shopWith(['A']);
     const [a] = devices;
     a.replica.record(OP.PRODUCT_CREATE, { productId: 'p', name: 'Pen', unit: 'pcs', pricePaisa: 1000, openingQty: 3 });
@@ -47,7 +47,7 @@ describe('synchronization protocol (FR42-FR48)', () => {
     expect(again.bytesSent + again.bytesReceived).toBe(0);
   });
 
-  it('recovers from an interruption after the push (FR47, NFR20)', async () => {
+  it('recovers from an interruption after the push', async () => {
     const { relay, shopId, shopCode, devices } = await shopWith(['A', 'B']);
     const [a, b] = devices;
     a.replica.record(OP.PRODUCT_CREATE, { productId: 'p', name: 'Ink', unit: 'pcs', pricePaisa: 500, openingQty: 2 });
@@ -69,7 +69,7 @@ describe('synchronization protocol (FR42-FR48)', () => {
     expect(fingerprint(a.replica.ledger)).toBe(fingerprint(b.replica.ledger));
   });
 
-  it('server ignores repeated pushes and rejects malformed or gapped batches (FR46, FR47, NFR11)', async () => {
+  it('server ignores repeated pushes and rejects malformed or gapped batches', async () => {
     const relay = new MemoryRelay();
     const { shopId, shopCode } = await relay.createShop({ deviceId: 'A', label: 'A' });
     const auth = { shopId, shopCode, deviceId: 'A' };
@@ -83,7 +83,7 @@ describe('synchronization protocol (FR42-FR48)', () => {
     expect((await relay.push(auth, [{ junk: 1 }])).rejected).toHaveLength(1);
   });
 
-  it('rejects requests with a wrong shop code or an unregistered device (NFR08, NFR09)', async () => {
+  it('rejects requests with a wrong shop code or an unregistered device', async () => {
     const relay = new MemoryRelay();
     const { shopId, shopCode } = await relay.createShop({ deviceId: 'A', label: 'A' });
     await expect(relay.getClock({ shopId, shopCode: '000000x', deviceId: 'A' })).rejects.toBeInstanceOf(RelayError);
@@ -95,7 +95,7 @@ describe('synchronization protocol (FR42-FR48)', () => {
     expect((await relay.listDevices({ shopId, shopCode, deviceId: 'A' })).map((d) => d.deviceId)).toEqual(['A']);
   });
 
-  it('converges for random interleavings of local work and syncs (FR48, property)', async () => {
+  it('converges for random interleavings of local work and syncs (property)', async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.array(fc.record({ device: fc.nat(2), sync: fc.boolean(), qty: fc.integer({ min: 1, max: 5 }) }), { maxLength: 40 }),
@@ -121,8 +121,8 @@ describe('synchronization protocol (FR42-FR48)', () => {
   });
 });
 
-describe('cost estimate (FR51-FR57)', () => {
-  it('reports counts and measured send size, but no time before any history (FR57)', async () => {
+describe('cost estimate', () => {
+  it('reports counts and measured send size, but no time before any history', async () => {
     const { devices } = await shopWith(['A', 'B']);
     const [a, b] = devices;
     for (let i = 0; i < 5; i++) a.replica.record(OP.STOCK_RECEIPT, { productId: 'p', qty: 1 });
@@ -146,7 +146,7 @@ describe('cost estimate (FR51-FR57)', () => {
     expect(cost.timeMs).toBe(100);
   });
 
-  it('totals data used today and this month (FR56)', () => {
+  it('totals data used today and this month', () => {
     const now = new Date(2026, 9, 7, 12).getTime();
     const history = [
       { startedAt: new Date(2026, 9, 7, 9).getTime(), bytesSent: 100, bytesReceived: 50 },

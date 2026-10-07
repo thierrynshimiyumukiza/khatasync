@@ -1,4 +1,4 @@
-// Public API of @khatasync/core. Nothing here depends on the browser, the UI or IndexedDB (NFR26).
+// Public API of @khatasync/core. Nothing here depends on the browser, the UI or IndexedDB.
 export * as vectorClock from './vectorClock.js';
 export * from './operation.js';
 export * from './money.js';

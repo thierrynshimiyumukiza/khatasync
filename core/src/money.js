@@ -1,4 +1,4 @@
-// FR70: all amounts are whole numbers of paisa (1 taka = 100 paisa), so totals are exact.
+// All amounts are whole numbers of paisa (1 taka = 100 paisa), so totals are exact.
 
 export function isPaisa(value) {
   return Number.isSafeInteger(value) && value >= 0;

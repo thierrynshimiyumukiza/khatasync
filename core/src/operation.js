@@ -1,11 +1,11 @@
-// Operations: the only unit of change in KhataSync (FR21, FR22).
-// createOperation() is the single place where operations are built (NFR27), and
-// validateOperation() checks anything received from elsewhere (NFR11, NFR33).
+// Operations: the only unit of change in KhataSync.
+// createOperation() is the single place where operations are built, and
+// validateOperation() checks anything received from elsewhere.
 
 import * as vc from './vectorClock.js';
 import { isPaisa } from './money.js';
 
-/** NFR33: operations carry a format version so older builds can refuse what they cannot read. */
+/** Operations carry a format version so older builds can refuse what they cannot read. */
 export const OPERATION_VERSION = 1;
 
 export const OP = Object.freeze({
@@ -22,7 +22,7 @@ export const LOSS_REASONS = Object.freeze(['damaged', 'expired', 'lost', 'other'
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** FR23: an operation is identified by its device identifier and sequence number. */
+/** An operation is identified by its device identifier and sequence number. */
 export function opKey(op) {
   return `${op.deviceId}#${op.seq}`;
 }
@@ -32,8 +32,8 @@ export function refKey(ref) {
 }
 
 /**
- * Build the next operation for a device (NFR27).
- * Increments the local clock entry (FR28) and attaches a copy of the resulting clock.
+ * Build the next operation for a device.
+ * Increments the local clock entry and attaches a copy of the resulting clock.
  * Returns the operation and the device's new clock; callers persist both.
  */
 export function createOperation({ deviceId, clock, type, payload, deviceTime }) {
@@ -45,7 +45,7 @@ export function createOperation({ deviceId, clock, type, payload, deviceTime }) 
     type,
     payload: normalizePayload(type, payload),
     clock: nextClock,
-    deviceTime, // FR33: stored and displayed, never used to order operations
+    deviceTime, // Stored and displayed, never used to order operations
   };
   const check = validateOperation(op);
   if (!check.ok) throw new Error(`Invalid operation: ${check.error}`);
@@ -123,7 +123,7 @@ function validatePayload(type, p) {
 }
 
 /**
- * FR22, NFR11, NFR33: check structure and field types of an operation.
+ * Check structure and field types of an operation.
  * Returns { ok: true } or { ok: false, error, unsupported? }.
  */
 export function validateOperation(op) {
@@ -145,7 +145,7 @@ export function validateOperation(op) {
   return error ? { ok: false, error: `payload.${error}` } : { ok: true };
 }
 
-/** Bytes of an operation as sent on the wire (FR52). */
+/** Bytes of an operation as sent on the wire. */
 export function encodedSize(value) {
   return new TextEncoder().encode(JSON.stringify(value)).length;
 }

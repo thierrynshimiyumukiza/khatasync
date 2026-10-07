@@ -8,7 +8,7 @@ import { actionArb, runHistory, allOps, permute, fakeNow } from './helpers.js';
 
 const replica = (id) => new Replica({ deviceId: id, now: fakeNow() });
 
-describe('causal delivery (FR32)', () => {
+describe('causal delivery', () => {
   it('holds an operation until its dependencies arrive', () => {
     const a = replica('A');
     const b = replica('B');
@@ -32,7 +32,7 @@ describe('causal delivery (FR32)', () => {
     expect(isDeliverable({ deviceId: 'A', seq: 2, clock: { A: 2, B: 4 } }, { A: 1, B: 3 })).toBe(false);
   });
 
-  it('ignores duplicates and rejects malformed operations (FR35, NFR11)', () => {
+  it('ignores duplicates and rejects malformed operations', () => {
     const a = replica('A');
     const op = a.record(OP.PRODUCT_CREATE, { productId: 'p', name: 'Salt', unit: 'kg', pricePaisa: 4000, openingQty: 1 });
     const b = replica('B');
@@ -43,7 +43,7 @@ describe('causal delivery (FR32)', () => {
     expect(report.unsupported).toBe(1);
   });
 
-  it('never orders by device time (FR33)', () => {
+  it('never orders by device time', () => {
     // B's clock is set a year behind; its causally later write must still win.
     const a = new Replica({ deviceId: 'A', now: () => 2_000_000_000_000 });
     const b = new Replica({ deviceId: 'B', now: () => 1_000_000_000_000 });
@@ -55,7 +55,7 @@ describe('causal delivery (FR32)', () => {
   });
 });
 
-describe('rebuild and checkpoint (FR26, FR72, NFR19)', () => {
+describe('rebuild and checkpoint', () => {
   it('rebuilding from the log reproduces the ledger exactly', () => {
     fc.assert(
       fc.property(fc.array(actionArb, { minLength: 1, maxLength: 60 }), (actions) => {
@@ -83,7 +83,7 @@ describe('rebuild and checkpoint (FR26, FR72, NFR19)', () => {
           const full = fingerprint(d.ledger);
           d.rebuild();
           expect(fingerprint(d.ledger)).toBe(full);
-          expect(d.log.size).toBeGreaterThanOrEqual(logSize); // NFR10: nothing deleted
+          expect(d.log.size).toBeGreaterThanOrEqual(logSize); // Nothing deleted
         }
       }),
       { numRuns: 150 },

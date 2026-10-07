@@ -1,4 +1,4 @@
-// ScenarioRunner (FR63-FR67): executes one scenario definition under one merge mode.
+// ScenarioRunner: executes one scenario definition under one merge mode.
 //
 // A scenario is plain data:
 //   {
@@ -11,7 +11,7 @@
 //     ]
 //   }
 // `at` is simulated time in seconds. No real network and no real clock are used, so a
-// scenario always produces the same result (FR64). At the end every device synchronizes
+// scenario always produces the same result. At the end every device synchronizes
 // twice so that all of them have had the chance to see everything.
 
 import {
@@ -105,8 +105,8 @@ async function setupLww(scenario, clockFor, variant) {
 }
 
 /**
- * Run `scenario` in `mode` and return the measurements of FR65-FR67.
- * Modes: 'crdt' (KhataSync), 'lww' (FR61: whole sales list is one record), 'lww-doc' (each sale is its own record).
+ * Run `scenario` in `mode` and return the measurements.
+ * Modes: 'crdt' (KhataSync), 'lww' (whole sales list is one record), 'lww-doc' (each sale is its own record).
  */
 export async function runScenario(scenario, mode) {
   let simSeconds = 0;
@@ -163,14 +163,14 @@ export async function runScenario(scenario, mode) {
     devices: scenario.devices.length,
     opsCreated: created.length,
     rejectedActions,
-    converged, // FR65: identical final state on every device
-    correct: converged && salesLost === 0 && stockErrors.length === 0, // FR65: matches expected totals
+    converged, // Identical final state on every device
+    correct: converged && salesLost === 0 && stockErrors.length === 0, // Matches expected totals
     salesCreated,
-    salesLost, // FR66
+    salesLost,
     dataLossRate: salesCreated === 0 ? 0 : salesLost / salesCreated,
     productsWithWrongStock: stockErrors.length,
     stockAbsError,
-    duplicateApplications: sim.duplicateApplications(), // FR67
+    duplicateApplications: sim.duplicateApplications(),
     syncs: histories.length,
     bytesTransferred: histories.reduce((a, h) => a + (h.bytesSent ?? 0) + (h.bytesReceived ?? 0), 0),
     // Same operations as plain JSON, without the compact wire format (decision 0005).
@@ -178,7 +178,7 @@ export async function runScenario(scenario, mode) {
   };
 }
 
-/** Run a scenario under every mode on identical inputs (FR62). */
+/** Run a scenario under every mode on identical inputs. */
 export async function compareModes(scenario) {
   const out = [];
   for (const mode of MODES) out.push(await runScenario(scenario, mode));

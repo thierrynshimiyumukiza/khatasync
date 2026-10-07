@@ -3,7 +3,7 @@ import { salesBetween, oversoldProducts } from '@khatasync/core';
 import { esc, taka, timeAgo, todayString, dayRange } from '../ui.js';
 
 export function oversoldBanner(ledger) {
-  const oversold = oversoldProducts(ledger); // FR69
+  const oversold = oversoldProducts(ledger);
   if (oversold.length === 0) return '';
   return `
     <div class="banner warn" role="alert">

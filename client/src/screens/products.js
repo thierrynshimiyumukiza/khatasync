@@ -1,4 +1,4 @@
-// Products (FR06-FR08, FR11): add, edit and deactivate. Every change is an operation in the log.
+// Products: add, edit and deactivate. Every change is an operation in the log.
 import { listProducts, OP, parseTaka, randomId } from '@khatasync/core';
 import { esc, taka, toast, confirmDialog } from '../ui.js';
 
@@ -92,7 +92,7 @@ export function mount(root, ctx) {
           danger: true,
         });
         if (!ok) return;
-        await ctx.store.record(OP.PRODUCT_DEACTIVATE, { productId: p.productId }); // FR08
+        await ctx.store.record(OP.PRODUCT_DEACTIVATE, { productId: p.productId });
       } else {
         await ctx.store.record(OP.PRODUCT_UPDATE, { productId: p.productId, changes: { active: true } });
       }
@@ -121,7 +121,7 @@ export function mount(root, ctx) {
       if (view.adding) {
         const openingQty = Number(data.qty || 0);
         if (!Number.isSafeInteger(openingQty) || openingQty < 0) return fail('Stock must be a whole number, 0 or more.');
-        await ctx.store.record(OP.PRODUCT_CREATE, { productId: randomId(12), name, unit, pricePaisa, openingQty }); // FR06
+        await ctx.store.record(OP.PRODUCT_CREATE, { productId: randomId(12), name, unit, pricePaisa, openingQty });
         toast(`${name} added`);
       } else {
         const p = all().find((x) => x.productId === view.editing);
@@ -129,7 +129,7 @@ export function mount(root, ctx) {
         if (name !== p.name) changes.name = name;
         if (unit !== p.unit) changes.unit = unit;
         if (pricePaisa !== p.pricePaisa) changes.pricePaisa = pricePaisa;
-        if (Object.keys(changes).length) await ctx.store.record(OP.PRODUCT_UPDATE, { productId: p.productId, changes }); // FR07
+        if (Object.keys(changes).length) await ctx.store.record(OP.PRODUCT_UPDATE, { productId: p.productId, changes });
         toast('Saved');
       }
       Object.assign(view, { adding: false, editing: null });
