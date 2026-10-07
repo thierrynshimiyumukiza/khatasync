@@ -1,0 +1,11 @@
+{
+  "name": "@khatasync/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Platform-independent ledger, vector clock, merge and sync logic (NFR26).",
+  "exports": {
+    ".": "./src/index.js",
+    "./*": "./src/*.js"
+  }
+}

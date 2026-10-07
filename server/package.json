@@ -1,0 +1,14 @@
+{
+  "name": "@khatasync/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Synchronization relay: stores and forwards operations, never merges (FR46).",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "@khatasync/core": "*"
+  }
+}

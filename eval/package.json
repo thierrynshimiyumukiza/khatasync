@@ -1,0 +1,10 @@
+{
+  "name": "@khatasync/eval",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Evaluation harness: CRDT vs last-write-wins scenarios (FR63-FR68).",
+  "dependencies": {
+    "@khatasync/core": "*"
+  }
+}
