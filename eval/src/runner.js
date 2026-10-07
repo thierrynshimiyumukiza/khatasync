@@ -21,6 +21,7 @@ import {
 } from '@khatasync/core';
 
 const BASE_TIME = Date.UTC(2026, 0, 1);
+export const MODES = ['crdt', 'lww', 'lww-doc'];
 
 /** Independent oracle: what stock and sales should be, from the operations created. */
 export function expectedState(ops) {
@@ -69,20 +70,19 @@ async function setupCrdt(scenario, clockFor) {
   };
 }
 
-async function setupLww(scenario, clockFor) {
+async function setupLww(scenario, clockFor, variant) {
   const relay = new LwwRelay();
   const devices = new Map();
   for (const deviceId of scenario.devices) {
-    const replica = new LwwReplica({ deviceId, now: clockFor(deviceId) });
+    const replica = new LwwReplica({ deviceId, now: clockFor(deviceId), variant });
     const history = [];
     devices.set(deviceId, {
       replica,
       history,
       sync: async () => {
-        // Payload bytes for comparison with the CRDT mode: whole records both ways.
-        const sent = encodedSize(replica.exportRecords());
-        syncLww(replica, relay);
-        history.push({ result: 'ok', bytesSent: sent, bytesReceived: encodedSize(relay.records) });
+        // Delta sync: only changed records travel, so byte counts are comparable with CRDT mode.
+        const { sent, received } = syncLww(replica, relay);
+        history.push({ result: 'ok', bytesSent: encodedSize(sent), bytesReceived: encodedSize(received) });
       },
     });
   }
@@ -91,7 +91,7 @@ async function setupLww(scenario, clockFor) {
     view: (d) => {
       const records = d.replica.exportRecords();
       return {
-        fingerprint: JSON.stringify(records),
+        fingerprint: fingerprint(records), // sorted keys: insertion order must not matter
         saleKeys: d.replica.saleKeys(),
         stockOf: (p) => d.replica.stockOf(p),
       };
@@ -105,7 +105,8 @@ async function setupLww(scenario, clockFor) {
 }
 
 /**
- * Run `scenario` in `mode` ('crdt' or 'lww') and return the measurements of FR65-FR67.
+ * Run `scenario` in `mode` and return the measurements of FR65-FR67.
+ * Modes: 'crdt' (KhataSync), 'lww' (FR61: whole sales list is one record), 'lww-doc' (each sale is its own record).
  */
 export async function runScenario(scenario, mode) {
   let simSeconds = 0;
@@ -119,7 +120,8 @@ export async function runScenario(scenario, mode) {
     return BASE_TIME + simSeconds * 1000 + (skew[deviceId] ?? 0) + n;
   };
 
-  const sim = mode === 'crdt' ? await setupCrdt(scenario, clockFor) : await setupLww(scenario, clockFor);
+  if (!MODES.includes(mode)) throw new Error(`unknown mode ${mode}`);
+  const sim = mode === 'crdt' ? await setupCrdt(scenario, clockFor) : await setupLww(scenario, clockFor, mode === 'lww-doc' ? 'doc' : 'list');
   const created = [];
   const steps = [...scenario.steps].sort((a, b) => a.at - b.at);
   let rejectedActions = 0;
@@ -174,7 +176,9 @@ export async function runScenario(scenario, mode) {
   };
 }
 
-/** Run a scenario under both modes on identical inputs (FR62). */
+/** Run a scenario under every mode on identical inputs (FR62). */
 export async function compareModes(scenario) {
-  return [await runScenario(scenario, 'crdt'), await runScenario(scenario, 'lww')];
+  const out = [];
+  for (const mode of MODES) out.push(await runScenario(scenario, mode));
+  return out;
 }

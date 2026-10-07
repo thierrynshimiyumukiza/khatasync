@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380" font-family="Helvetica, Arial, sans-serif" font-size="12">
+<rect width="640" height="380" fill="#ffffff"/>
+<text x="320" y="24" text-anchor="middle" font-size="15" font-weight="bold">Data per synchronization as history grows</text>
+<line x1="70" x2="620" y1="310" y2="310" stroke="#e5e7eb"/>
+<text x="62" y="314" text-anchor="end" fill="#374151">0 B</text>
+<line x1="70" x2="620" y1="258" y2="258" stroke="#e5e7eb"/>
+<text x="62" y="262" text-anchor="end" fill="#374151">5 KB</text>
+<line x1="70" x2="620" y1="206" y2="206" stroke="#e5e7eb"/>
+<text x="62" y="210" text-anchor="end" fill="#374151">10 KB</text>
+<line x1="70" x2="620" y1="154" y2="154" stroke="#e5e7eb"/>
+<text x="62" y="158" text-anchor="end" fill="#374151">15 KB</text>
+<line x1="70" x2="620" y1="102" y2="102" stroke="#e5e7eb"/>
+<text x="62" y="106" text-anchor="end" fill="#374151">20 KB</text>
+<line x1="70" x2="620" y1="50" y2="50" stroke="#e5e7eb"/>
+<text x="62" y="54" text-anchor="end" fill="#374151">25 KB</text>
+<line x1="70" x2="70" y1="50" y2="310" stroke="#6b7280"/>
+<line x1="70" x2="620" y1="310" y2="310" stroke="#6b7280"/>
+<text x="70" y="328" text-anchor="middle" fill="#374151">50</text>
+<text x="207.5" y="328" text-anchor="middle" fill="#374151">100</text>
+<text x="345" y="328" text-anchor="middle" fill="#374151">200</text>
+<text x="482.5" y="328" text-anchor="middle" fill="#374151">400</text>
+<text x="620" y="328" text-anchor="middle" fill="#374151">800</text>
+<text x="345" y="352" text-anchor="middle" fill="#111827">Actions recorded in the shop</text>
+<text transform="translate(18 180) rotate(-90)" text-anchor="middle" fill="#111827">Mean payload bytes per sync</text>
+<polyline points="70,287.3199243393034 207.5,276.5173053434889 345,266.16773681627296 482.5,259.06047616905573 620,253.63115814614662" fill="none" stroke="#1b7f5b" stroke-width="2.5"/>
+<circle cx="70" cy="287.3199243393034" r="3.5" fill="#1b7f5b"><title>KhataSync (CRDT): 2 KB</title></circle>
+<circle cx="207.5" cy="276.5173053434889" r="3.5" fill="#1b7f5b"><title>KhataSync (CRDT): 3 KB</title></circle>
+<circle cx="345" cy="266.16773681627296" r="3.5" fill="#1b7f5b"><title>KhataSync (CRDT): 4 KB</title></circle>
+<circle cx="482.5" cy="259.06047616905573" r="3.5" fill="#1b7f5b"><title>KhataSync (CRDT): 5 KB</title></circle>
+<circle cx="620" cy="253.63115814614662" r="3.5" fill="#1b7f5b"><title>KhataSync (CRDT): 5 KB</title></circle>
+<rect x="70" y="366" width="14" height="4" fill="#1b7f5b"/>
+<text x="90" y="371" fill="#111827">KhataSync (CRDT)</text>
+<polyline points="70,289.8458160469117 207.5,276.1140697259838 345,246.26016381439092 482.5,183.64829402667112 620,61.06066374879276" fill="none" stroke="#c2410c" stroke-width="2.5"/>
+<circle cx="70" cy="289.8458160469117" r="3.5" fill="#c2410c"><title>LWW, sales list: 2 KB</title></circle>
+<circle cx="207.5" cy="276.1140697259838" r="3.5" fill="#c2410c"><title>LWW, sales list: 3 KB</title></circle>
+<circle cx="345" cy="246.26016381439092" r="3.5" fill="#c2410c"><title>LWW, sales list: 6 KB</title></circle>
+<circle cx="482.5" cy="183.64829402667112" r="3.5" fill="#c2410c"><title>LWW, sales list: 12 KB</title></circle>
+<circle cx="620" cy="61.06066374879276" r="3.5" fill="#c2410c"><title>LWW, sales list: 24 KB</title></circle>
+<rect x="260" y="366" width="14" height="4" fill="#c2410c"/>
+<text x="280" y="371" fill="#111827">LWW, sales list</text>
+<polyline points="70,285.3648008680644 207.5,275.07399604334705 345,264.4629211245221 482.5,257.4751252058011 620,251.76773010424992" fill="none" stroke="#7c3aed" stroke-width="2.5"/>
+<circle cx="70" cy="285.3648008680644" r="3.5" fill="#7c3aed"><title>LWW, sale documents: 2 KB</title></circle>
+<circle cx="207.5" cy="275.07399604334705" r="3.5" fill="#7c3aed"><title>LWW, sale documents: 3 KB</title></circle>
+<circle cx="345" cy="264.4629211245221" r="3.5" fill="#7c3aed"><title>LWW, sale documents: 4 KB</title></circle>
+<circle cx="482.5" cy="257.4751252058011" r="3.5" fill="#7c3aed"><title>LWW, sale documents: 5 KB</title></circle>
+<circle cx="620" cy="251.76773010424992" r="3.5" fill="#7c3aed"><title>LWW, sale documents: 6 KB</title></circle>
+<rect x="450" y="366" width="14" height="4" fill="#7c3aed"/>
+<text x="470" y="371" fill="#111827">LWW, sale documents</text>
+</svg>

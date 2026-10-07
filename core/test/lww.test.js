@@ -27,6 +27,24 @@ describe('last-write-wins baseline (FR61)', () => {
     }
   });
 
+  it("stronger 'doc' variant keeps both sales but still gets stock wrong", () => {
+    let t = 1_000;
+    const tick = () => (t += 1000);
+    const relay = new LwwRelay();
+    const a = new LwwReplica({ deviceId: 'A', now: tick, variant: 'doc' });
+    const b = new LwwReplica({ deviceId: 'B', now: tick, variant: 'doc' });
+    a.record(OP.PRODUCT_CREATE, { productId: 'rice', name: 'Rice 1kg', unit: 'pack', pricePaisa: 9000, openingQty: 12 });
+    syncLww(a, relay);
+    syncLww(b, relay);
+    a.record(OP.SALE_RECORD, { lines: [{ productId: 'rice', qty: 7, pricePaisa: 9000 }] });
+    b.record(OP.SALE_RECORD, { lines: [{ productId: 'rice', qty: 6, pricePaisa: 9000 }] });
+    for (const r of [a, b, a]) syncLww(r, relay);
+    for (const r of [a, b]) {
+      expect(r.saleKeys()).toEqual(['A#2', 'B#1']);
+      expect(r.stockOf('rice')).toBe(6); // should be -1
+    }
+  });
+
   it('lets a device with a fast clock overwrite everyone (clock skew)', () => {
     const relay = new LwwRelay();
     let t = 1_000;

@@ -27,6 +27,12 @@ describe('evaluation harness (FR63-FR67)', () => {
     expect(generateScenario({ seed: 42, devices: 4 })).toEqual(generateScenario({ seed: 42, devices: 4 }));
   });
 
+  it('changing only the clock skew keeps the workload identical', () => {
+    const strip = (s) => ({ ...s, clockSkewMs: null });
+    const base = generateScenario({ seed: 7, maxSkewMs: 0 });
+    expect(strip(generateScenario({ seed: 7, maxSkewMs: 3_600_000 }))).toEqual(strip(base));
+  });
+
   it('random workloads: CRDT is always correct', async () => {
     for (let seed = 1; seed <= 25; seed++) {
       const s = generateScenario({ seed, devices: 2 + (seed % 5), actions: 100, syncProbability: 0.15, maxSkewMs: 300_000 });

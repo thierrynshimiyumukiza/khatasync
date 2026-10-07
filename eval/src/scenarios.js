@@ -124,7 +124,8 @@ export function generateScenario({ seed, devices = 3, products = 5, actions = 12
   const ids = Array.from({ length: devices }, (_, i) => String.fromCharCode(65 + i));
   const productIds = Array.from({ length: products }, (_, i) => `p${i}`);
   const clockSkewMs = {};
-  for (const d of ids.slice(1)) clockSkewMs[d] = maxSkewMs ? r.int(-maxSkewMs, maxSkewMs) : 0;
+  // Always draw the skew, so the workload is identical whatever maxSkewMs is.
+  for (const d of ids.slice(1)) clockSkewMs[d] = Math.round((2 * r.next() - 1) * maxSkewMs);
 
   const steps = setup(ids, productIds.map((p, i) => product(p, `Product ${i}`, r.int(20, 80), 500 + 100 * i)));
   // Per-device sequence numbers, so reversals can refer to a device's own earlier sales.

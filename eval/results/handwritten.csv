@@ -1,0 +1,22 @@
+description,scenario,mode,devices,opsCreated,rejectedActions,converged,correct,salesCreated,salesLost,dataLossRate,productsWithWrongStock,stockAbsError,duplicateApplications,syncs,bytesTransferred
+"Table 2.1: opening stock 12, A sells 7 and B sells 6 while both are offline.",problem-statement,crdt,2,3,0,true,true,2,0,0,0,0,0,6,1230
+"Table 2.1: opening stock 12, A sells 7 and B sells 6 while both are offline.",problem-statement,lww,2,3,0,true,false,2,1,0.5,1,7,0,6,2299
+"Table 2.1: opening stock 12, A sells 7 and B sells 6 while both are offline.",problem-statement,lww-doc,2,3,0,true,false,2,0,0,1,7,0,6,2541
+Two devices record stock arrivals for the same product while offline.,concurrent-receipts,crdt,2,4,0,true,true,1,0,0,0,0,0,6,1382
+Two devices record stock arrivals for the same product while offline.,concurrent-receipts,lww,2,4,0,true,false,1,0,0,1,10,0,6,1922
+Two devices record stock arrivals for the same product while offline.,concurrent-receipts,lww-doc,2,4,0,true,false,1,0,0,1,10,0,6,1946
+"Both devices change the same price offline, then each records a sale.",concurrent-price-edit,crdt,2,5,0,true,true,2,0,0,0,0,0,6,1856
+"Both devices change the same price offline, then each records a sale.",concurrent-price-edit,lww,2,5,0,true,false,2,1,0.5,1,12,0,6,2784
+"Both devices change the same price offline, then each records a sale.",concurrent-price-edit,lww-doc,2,5,0,true,false,2,0,0,1,12,0,6,3026
+"B's clock is one hour fast. A records later sales in real time, which LWW discards.",clock-skew,crdt,2,4,0,true,true,3,0,0,0,0,0,8,1614
+"B's clock is one hour fast. A records later sales in real time, which LWW discards.",clock-skew,lww,2,4,0,true,false,3,2,0.6666666666666666,1,7,0,8,2397
+"B's clock is one hour fast. A records later sales in real time, which LWW discards.",clock-skew,lww-doc,2,4,0,true,false,3,0,0,1,7,0,8,3268
+"A, B and C are never online at the same time; the server relays everything (FR48).",three-devices-never-meet,crdt,3,7,0,true,true,4,0,0,0,0,0,12,4126
+"A, B and C are never online at the same time; the server relays everything (FR48).",three-devices-never-meet,lww,3,7,0,true,false,4,2,0.5,2,12,0,12,5063
+"A, B and C are never online at the same time; the server relays everything (FR48).",three-devices-never-meet,lww-doc,3,7,0,true,false,4,0,0,2,12,0,12,6295
+Owner and staff both reverse the same sale while offline: stock must return once.,concurrent-reversal,crdt,2,4,0,true,true,1,0,0,0,0,0,8,1384
+Owner and staff both reverse the same sale while offline: stock must return once.,concurrent-reversal,lww,2,4,0,true,true,1,0,0,0,0,0,8,3244
+Owner and staff both reverse the same sale while offline: stock must return once.,concurrent-reversal,lww-doc,2,4,0,true,true,1,0,0,0,0,0,8,3308
+"Staff phone is offline for a whole day selling, while the owner keeps selling and syncing.",long-offline-day,crdt,2,72,0,true,true,70,0,0,0,0,0,36,30371
+"Staff phone is offline for a whole day selling, while the owner keeps selling and syncing.",long-offline-day,lww,2,72,0,true,false,70,30,0.42857142857142855,2,45,0,36,177119
+"Staff phone is offline for a whole day selling, while the owner keeps selling and syncing.",long-offline-day,lww-doc,2,72,0,true,false,70,0,0,2,45,0,36,50810
