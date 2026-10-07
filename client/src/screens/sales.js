@@ -38,7 +38,7 @@ export function mount(root, ctx) {
                         ${s.reversedBy ? ' · <span class="tag grey">reversed</span>' : ''}</div>
                     </div>
                     <div class="right">${s.reversedBy ? `<s class="muted">${taka(s.totalPaisa)}</s>` : `<b>${taka(s.totalPaisa)}</b>`}</div>
-                    ${s.reversedBy ? '' : `<button class="ghost" data-reverse="${esc(s.key)}">Reverse</button>`}
+                    ${s.reversedBy ? '' : `<button type="button" class="ghost" data-reverse="${esc(s.key)}">Reverse</button>`}
                   </li>`,
                 )
                 .join('')}</ul>`

@@ -21,7 +21,7 @@ export default [
     languageOptions: { globals: { ...globals['shared-node-browser'] } },
   },
   {
-    files: ['client/src/**/*.js'],
+    files: ['client/src/**/*.js', 'client/test/**/*.js'],
     languageOptions: { globals: { ...globals.browser, ...globals.serviceworker } },
   },
   {

@@ -36,7 +36,7 @@ export function mount(root, ctx) {
           ? '<div class="card"><p>No products yet.</p><a class="btn block" href="#/products?add=1">Add a product</a></div>'
           : `<div class="grid">${list
               .map(
-                (p) => `<button class="product-btn ${state.lines.some((l) => l.productId === p.productId) ? 'selected' : ''}" data-add="${esc(p.productId)}">
+                (p) => `<button type="button" class="product-btn ${state.lines.some((l) => l.productId === p.productId) ? 'selected' : ''}" data-add="${esc(p.productId)}">
                   ${esc(p.name)}
                   <span class="small">${taka(p.pricePaisa)} · ${p.qty < 0 ? `<span class="negative">${p.qty}</span>` : p.qty} ${esc(p.unit)}</span>
                 </button>`,
@@ -55,7 +55,7 @@ export function mount(root, ctx) {
                      <div class="grow"><div class="name">${esc(p.name)}</div>
                        <div class="small muted">${l.qty} × ${taka(l.pricePaisa)}${overridden ? ' <span class="tag warn">price changed</span>' : ''}</div></div>
                      <div class="right"><b>${taka(lineTotal(l))}</b></div>
-                     <button class="ghost" data-remove="${i}" aria-label="Remove ${esc(p.name)}">✕</button>
+                     <button type="button" class="ghost" data-remove="${i}" aria-label="Remove ${esc(p.name)}">✕</button>
                    </div>`;
                  })
                  .join('')}
@@ -64,18 +64,18 @@ export function mount(root, ctx) {
                active
                  ? `<div class="card">
                       <div class="row"><div class="grow muted">Quantity of ${esc(known[active.productId].name)}</div>
-                        <button class="ghost" data-price>Change price</button></div>
+                        <button type="button" class="ghost" data-price>Change price</button></div>
                       <div class="qty-display" aria-live="polite">${active.qty}</div>
                       <div class="keypad">
-                        ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-key="${n}">${n}</button>`).join('')}
-                        <button data-key="clear" aria-label="Clear">C</button><button data-key="0">0</button><button data-key="back" aria-label="Delete last digit">⌫</button>
+                        ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-key="${n}">${n}</button>`).join('')}
+                        <button type="button" data-key="clear" aria-label="Clear">C</button><button type="button" data-key="0">0</button><button type="button" data-key="back" aria-label="Delete last digit">⌫</button>
                       </div>
                     </div>`
                  : ''
              }
              <div class="total-bar">
                <div class="stat"><span>Total</span><span class="value">${taka(total())}</span></div>
-               <div class="actions"><button class="secondary" data-cancel>Clear</button><button data-confirm ${total() > 0 && state.lines.every((l) => l.qty > 0) ? '' : 'disabled'}>Confirm sale</button></div>
+               <div class="actions"><button type="button" class="secondary" data-cancel>Clear</button><button type="button" data-confirm ${total() > 0 && state.lines.every((l) => l.qty > 0) ? '' : 'disabled'}>Confirm sale</button></div>
              </div>`
           : list.length
             ? '<p class="muted center" style="margin-top:16px">Tap a product to add it.</p>'

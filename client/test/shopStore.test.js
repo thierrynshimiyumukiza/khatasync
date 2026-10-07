@@ -85,6 +85,19 @@ describe('ShopStore (client data layer)', () => {
     expect((await owner.listDevices()).map((d) => d.label)).toEqual(['Owner phone', 'Staff phone']);
   });
 
+  it('keeps every sale when several are saved at the same moment (double tap)', async () => {
+    const idb = new IDBFactory();
+    const s = await ShopStore.open({ indexedDB: idb, baseUrl });
+    await s.record(OP.PRODUCT_CREATE, rice);
+    const sale = { lines: [{ productId: 'rice', qty: 1, pricePaisa: 9000 }] };
+    const ops = await Promise.all([s.record(OP.SALE_RECORD, sale), s.record(OP.SALE_RECORD, sale), s.record(OP.SALE_RECORD, sale)]);
+    expect(new Set(ops.map((o) => o.seq)).size).toBe(3);
+    expect(stockOf(s.replica.ledger, 'rice')).toBe(9);
+    const reopened = await ShopStore.open({ indexedDB: idb, baseUrl });
+    expect(Object.keys(reopened.replica.ledger.sales)).toHaveLength(3);
+    expect(stockOf(reopened.replica.ledger, 'rice')).toBe(9);
+  });
+
   it('exports the full operation log that rebuilds to the same ledger', async () => {
     const s = await ShopStore.open({ indexedDB: new IDBFactory(), baseUrl });
     await s.record(OP.PRODUCT_CREATE, rice);

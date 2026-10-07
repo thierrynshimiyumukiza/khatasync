@@ -95,7 +95,7 @@ export function mount(root) {
       <h1>Merge lab</h1>
       <p class="small muted">The Problem Statement example, run on two virtual phones with the real merge code. Left: KhataSync. Right: last-write-wins.</p>
       <div class="actions">
-        ${next ? `<button data-next>${lab.step + 1}. ${esc(next[3])}</button>` : '<button class="secondary" data-reset>Start again</button>'}
+        ${next ? `<button type="button" data-next>${lab.step + 1}. ${esc(next[3])}</button>` : '<button type="button" class="secondary" data-reset>Start again</button>'}
       </div>
       <div class="lab" style="margin-top:12px">
         <div><h2 style="margin-top:0">KhataSync</h2>${phoneCard('crdt', 'A')}${phoneCard('crdt', 'B')}${verdict('crdt')}</div>
@@ -103,7 +103,7 @@ export function mount(root) {
       </div>
       <h2>What happened</h2>
       <div class="card log">${lab.log.map((l) => `<div>${esc(l)}</div>`).join('') || '<div class="muted">Nothing yet.</div>'}</div>
-      <div class="actions"><button class="secondary" data-reset>Reset</button></div>`;
+      <div class="actions"><button type="button" class="secondary" data-reset>Reset</button></div>`;
   }
 
   el.addEventListener('click', async (e) => {

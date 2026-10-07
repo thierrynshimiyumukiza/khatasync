@@ -149,7 +149,7 @@ function showUpdateBanner() {
   const bar = document.createElement('div');
   bar.className = 'banner ok update-banner';
   bar.setAttribute('role', 'status');
-  bar.innerHTML = '<div class="row"><div class="grow">A new version of KhataSync is ready.</div><button class="secondary">Reload</button></div>';
+  bar.innerHTML = '<div class="row"><div class="grow">A new version of KhataSync is ready.</div><button type="button" class="secondary">Reload</button></div>';
   bar.querySelector('button').addEventListener('click', () => location.reload());
   app.querySelector('main')?.prepend(bar);
 }

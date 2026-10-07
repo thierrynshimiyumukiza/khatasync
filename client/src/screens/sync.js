@@ -33,7 +33,7 @@ export function mount(root, ctx) {
           <li><div class="grow">Time</div><div class="right"><b>${c.timeMs === null ? 'no estimate yet' : seconds(c.timeMs)}</b></div></li>
         </ul>
         ${c.timeMs === null ? '<p class="small muted">A time estimate appears after the first sync, measured from this phone\'s connection.</p>' : ''}
-        <div class="actions"><button data-confirm class="block">Sync now${c.totalBytes ? ` (about ${bytes(c.totalBytes)})` : ''}</button></div>
+        <div class="actions"><button type="button" data-confirm class="block">Sync now${c.totalBytes ? ` (about ${bytes(c.totalBytes)})` : ''}</button></div>
       </div>`;
   }
 
@@ -75,7 +75,7 @@ export function mount(root, ctx) {
         </div></div>
         ${
           ctx.online
-            ? `<div class="actions"><button class="secondary block" data-check>${plan ? 'Check again' : 'Check what needs to be sent'}</button></div>`
+            ? `<div class="actions"><button type="button" class="secondary block" data-check>${plan ? 'Check again' : 'Check what needs to be sent'}</button></div>`
             : '<p class="small muted">Sales are still saved on this phone. Sync when you have a connection.</p>'
         }
       </div>

@@ -44,8 +44,8 @@ export function mount(root, ctx) {
                   (p) => `<li>
                     <div class="grow"><div class="name">${esc(p.name)}</div>
                       <div class="${p.qty < 0 ? 'negative' : 'muted'} small">${p.qty} ${esc(p.unit)}${p.qty < 0 ? ' · oversold' : ''}</div></div>
-                    <button class="secondary" data-receipt="${esc(p.productId)}" aria-label="Stock arrived for ${esc(p.name)}">+ In</button>
-                    <button class="secondary" data-loss="${esc(p.productId)}" aria-label="Stock lost for ${esc(p.name)}">− Out</button>
+                    <button type="button" class="secondary" data-receipt="${esc(p.productId)}" aria-label="Stock arrived for ${esc(p.name)}">+ In</button>
+                    <button type="button" class="secondary" data-loss="${esc(p.productId)}" aria-label="Stock lost for ${esc(p.name)}">− Out</button>
                   </li>`,
                 )
                 .join('')}</ul>`
@@ -57,7 +57,7 @@ export function mount(root, ctx) {
   el.addEventListener('click', (e) => {
     const t = e.target.closest('button');
     // Submit buttons are handled by the form's submit event; re-rendering here would detach the form.
-    if (!t || t.type === 'submit') return;
+    if (!t || (t.type === 'submit' && t.form)) return;
     if (t.dataset.receipt) Object.assign(view, { productId: t.dataset.receipt, kind: 'receipt' });
     if (t.dataset.loss) Object.assign(view, { productId: t.dataset.loss, kind: 'loss' });
     if (t.hasAttribute('data-cancel')) Object.assign(view, { productId: null, kind: null });

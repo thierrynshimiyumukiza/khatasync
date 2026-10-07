@@ -50,7 +50,7 @@ export function render(ctx) {
           : '<p class="muted">No synchronization yet.</p>'
       }
     </div>
-    <div class="actions"><button class="secondary" data-rebuild>Rebuild ledger from log</button></div>`;
+    <div class="actions"><button type="button" class="secondary" data-rebuild>Rebuild ledger from log</button></div>`;
 }
 
 export function mount(root, ctx) {

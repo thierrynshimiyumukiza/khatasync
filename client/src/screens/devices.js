@@ -9,13 +9,17 @@ export function render(ctx) {
       <div class="name">This phone: ${esc(d.label)}</div>
       <div class="small muted">${d.isOwner ? 'Owner phone' : 'Staff phone'}</div>
     </div>
-    <div class="card">
-      <h2 style="margin-top:0">Add another phone</h2>
-      <p class="small muted">On the new phone, open KhataSync, choose <b>Join a shop</b> and enter:</p>
-      <label>Shop ID</label><div class="mono card" style="margin:0">${esc(d.shopId)}</div>
-      <label>Shop code</label><div class="mono card" style="margin:0;font-size:22px;letter-spacing:4px">${esc(d.shopCode)}</div>
-      <p class="small muted">Keep the shop code private: anyone with it can add a phone to this shop.</p>
-    </div>
+    ${
+      d.isOwner
+        ? `<div class="card">
+            <h2 style="margin-top:0">Add another phone</h2>
+            <p class="small muted">On the new phone, open KhataSync, choose <b>Join a shop</b> and enter:</p>
+            <label>Shop ID</label><div class="mono card" style="margin:0">${esc(d.shopId)}</div>
+            <label>Shop code</label><div class="mono card" style="margin:0;font-size:22px;letter-spacing:4px">${esc(d.shopCode)}</div>
+            <p class="small muted">Keep the shop code private: anyone with it can add a phone to this shop.</p>
+          </div>`
+        : '<div class="card"><p class="small muted">To add another phone, ask the shop owner. The shop code is shown only on the owner\'s phone.</p></div>'
+    }
     <h2>Phones in this shop</h2>
     <div class="card" id="device-list"><p class="muted">${ctx.online ? 'Loading…' : 'Connect to the internet to see the list of phones.'}</p></div>`;
 }
@@ -29,7 +33,7 @@ export function mount(root, ctx) {
         .map(
           (dv) => `<li><div class="grow"><div class="name">${esc(dv.label)}${dv.deviceId === ctx.store.device.deviceId ? ' (this phone)' : ''}</div>
             <div class="small muted">${dv.owner ? 'Owner · ' : ''}last seen ${timeAgo(dv.lastSeenAt)}</div></div>
-            ${ctx.store.device.isOwner && !dv.owner ? `<button class="ghost" data-remove="${esc(dv.deviceId)}" data-label="${esc(dv.label)}">Remove</button>` : ''}</li>`,
+            ${ctx.store.device.isOwner && !dv.owner ? `<button type="button" class="ghost" data-remove="${esc(dv.deviceId)}" data-label="${esc(dv.label)}">Remove</button>` : ''}</li>`,
         )
         .join('')}</ul>`;
     } catch (error) {

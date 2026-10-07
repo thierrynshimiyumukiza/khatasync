@@ -42,7 +42,7 @@ function render(status) {
       </tbody></table>
     </div>
     <p>${esc(status)}</p>
-    ${results.finishedAt ? '<div class="actions"><button id="copy">Copy results</button><button class="secondary" id="again">Run again</button></div>' : ''}`;
+    ${results.finishedAt ? '<div class="actions"><button type="button" id="copy">Copy results</button><button type="button" class="secondary" id="again">Run again</button></div>' : ''}`;
   root.querySelector('#copy')?.addEventListener('click', async () => {
     const text = JSON.stringify(results, null, 2);
     try {

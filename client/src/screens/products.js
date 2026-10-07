@@ -52,7 +52,7 @@ export function mount(root, ctx) {
     const editing = view.editing ? all().find((p) => p.productId === view.editing) : null;
     const inactive = all().filter((p) => !p.active).length;
     el.innerHTML = `
-      <div class="row"><h1 class="grow">Products</h1>${view.adding || editing ? '' : '<button data-add>+ Add</button>'}</div>
+      <div class="row"><h1 class="grow">Products</h1>${view.adding || editing ? '' : '<button type="button" data-add>+ Add</button>'}</div>
       ${view.adding ? productForm(null) : editing ? productForm(editing) : ''}
       <div class="card">
         ${
@@ -64,20 +64,20 @@ export function mount(root, ctx) {
                     <div class="grow"><div class="name">${esc(p.name)} ${p.active ? '' : '<span class="tag grey">not sold</span>'}</div>
                       <div class="small muted">${taka(p.pricePaisa)} per ${esc(p.unit)}</div></div>
                     <div class="right ${p.qty < 0 ? 'negative' : ''}">${p.qty} ${esc(p.unit)}</div>
-                    <button class="ghost" data-edit="${esc(p.productId)}">Edit</button>
+                    <button type="button" class="ghost" data-edit="${esc(p.productId)}">Edit</button>
                   </li>`,
                 )
                 .join('')}</ul>`
         }
       </div>
-      ${inactive ? `<button class="ghost" data-inactive>${view.showInactive ? 'Hide' : 'Show'} products not sold (${inactive})</button>` : ''}`;
+      ${inactive ? `<button type="button" class="ghost" data-inactive>${view.showInactive ? 'Hide' : 'Show'} products not sold (${inactive})</button>` : ''}`;
     el.querySelector('#pf-name')?.focus();
   }
 
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('button');
     // Submit buttons are handled by the form's submit event; re-rendering here would detach the form.
-    if (!t || t.type === 'submit') return;
+    if (!t || (t.type === 'submit' && t.form)) return;
     if (t.hasAttribute('data-add')) Object.assign(view, { adding: true, editing: null });
     if (t.dataset.edit) Object.assign(view, { adding: false, editing: t.dataset.edit });
     if (t.hasAttribute('data-cancel')) Object.assign(view, { adding: false, editing: null });

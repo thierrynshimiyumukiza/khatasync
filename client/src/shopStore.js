@@ -171,8 +171,20 @@ export class ShopStore {
 
   // ------------------------------------------------------------- local changes
 
-  /** Record a change. Resolves only after it is safely stored. */
-  async record(type, payload) {
+  /**
+   * Record a change. Resolves only after it is safely stored.
+   * Changes are queued and saved one at a time: two quick taps must not both take the same
+   * sequence number, or the second would overwrite the first in storage.
+   */
+  record(type, payload) {
+    const run = this.#writeQueue.then(() => this.#recordNow(type, payload));
+    this.#writeQueue = run.catch(() => {}); // a failed save must not block the next one
+    return run;
+  }
+
+  #writeQueue = Promise.resolve();
+
+  async #recordNow(type, payload) {
     const op = this.replica.prepare(type, payload);
     await transact(this.db, ['operations', 'clock'], 'readwrite', (tx) => {
       tx.objectStore('operations').put(op);

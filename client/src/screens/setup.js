@@ -9,8 +9,8 @@ export function render(ctx) {
     <h1 class="center">Welcome to KhataSync</h1>
     <p class="center muted">Record sales and stock on this phone, even without internet. Every phone in the shop stays in step.</p>
     <div class="mode-switch" style="margin:18px 0">
-      <button class="${join ? 'off' : 'on'}" data-mode="create">New shop</button>
-      <button class="${join ? 'on' : 'off'}" data-mode="join">Join a shop</button>
+      <button type="button" class="${join ? 'off' : 'on'}" data-mode="create">New shop</button>
+      <button type="button" class="${join ? 'on' : 'off'}" data-mode="join">Join a shop</button>
     </div>
     <form class="card" id="setup-form" novalidate>
       ${

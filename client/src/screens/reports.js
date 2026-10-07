@@ -66,7 +66,7 @@ export function mount(root, ctx) {
       <h2>Export</h2>
       <div class="card">
         <p class="small muted">Save a copy of all records on this phone: a sales spreadsheet (CSV) and the full record file.</p>
-        <div class="actions"><button class="secondary" data-export>Export records</button></div>
+        <div class="actions"><button type="button" class="secondary" data-export>Export records</button></div>
       </div>`;
   }
 

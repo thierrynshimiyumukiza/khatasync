@@ -77,8 +77,8 @@ export function confirmDialog({ title, message, ok = 'Confirm', danger = false }
         <h2 id="dlg-title">${esc(title)}</h2>
         <p>${esc(message)}</p>
         <div class="actions">
-          <button class="secondary" data-act="cancel">Cancel</button>
-          <button class="${danger ? 'danger' : ''}" data-act="ok">${esc(ok)}</button>
+          <button type="button" class="secondary" data-act="cancel">Cancel</button>
+          <button type="button" class="${danger ? 'danger' : ''}" data-act="ok">${esc(ok)}</button>
         </div>
       </div>`;
     const done = (value) => {
