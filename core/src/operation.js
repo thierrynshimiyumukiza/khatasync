@@ -1,0 +1,151 @@
+// Operations: the only unit of change in KhataSync (FR21, FR22).
+// createOperation() is the single place where operations are built (NFR27), and
+// validateOperation() checks anything received from elsewhere (NFR11, NFR33).
+
+import * as vc from './vectorClock.js';
+import { isPaisa } from './money.js';
+
+/** NFR33: operations carry a format version so older builds can refuse what they cannot read. */
+export const OPERATION_VERSION = 1;
+
+export const OP = Object.freeze({
+  PRODUCT_CREATE: 'product.create',
+  PRODUCT_UPDATE: 'product.update',
+  PRODUCT_DEACTIVATE: 'product.deactivate',
+  STOCK_RECEIPT: 'stock.receipt',
+  STOCK_LOSS: 'stock.loss',
+  SALE_RECORD: 'sale.record',
+  SALE_REVERSE: 'sale.reverse',
+});
+
+export const LOSS_REASONS = Object.freeze(['damaged', 'expired', 'lost', 'other']);
+
+const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** FR23: an operation is identified by its device identifier and sequence number. */
+export function opKey(op) {
+  return `${op.deviceId}#${op.seq}`;
+}
+
+export function refKey(ref) {
+  return `${ref.deviceId}#${ref.seq}`;
+}
+
+/**
+ * Build the next operation for a device (NFR27).
+ * Increments the local clock entry (FR28) and attaches a copy of the resulting clock.
+ * Returns the operation and the device's new clock; callers persist both.
+ */
+export function createOperation({ deviceId, clock, type, payload, deviceTime }) {
+  const nextClock = vc.increment(clock, deviceId);
+  const op = {
+    v: OPERATION_VERSION,
+    deviceId,
+    seq: vc.get(nextClock, deviceId),
+    type,
+    payload: normalizePayload(type, payload),
+    clock: nextClock,
+    deviceTime, // FR33: stored and displayed, never used to order operations
+  };
+  const check = validateOperation(op);
+  if (!check.ok) throw new Error(`Invalid operation: ${check.error}`);
+  return { op, clock: nextClock };
+}
+
+// Computed fields (line and sale totals) are filled in here so callers cannot get them wrong.
+function normalizePayload(type, payload) {
+  if (type !== OP.SALE_RECORD || !Array.isArray(payload?.lines)) return payload;
+  const lines = payload.lines.map((l) => ({
+    productId: l.productId,
+    qty: l.qty,
+    pricePaisa: l.pricePaisa,
+    lineTotalPaisa: l.qty * l.pricePaisa,
+  }));
+  return { lines, totalPaisa: lines.reduce((sum, l) => sum + l.lineTotalPaisa, 0) };
+}
+
+const isId = (v) => typeof v === 'string' && ID_PATTERN.test(v);
+const isQty = (v) => Number.isSafeInteger(v) && v > 0;
+const isText = (v, max = 200) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
+
+function validatePayload(type, p) {
+  if (p === null || typeof p !== 'object' || Array.isArray(p)) return 'payload must be an object';
+  switch (type) {
+    case OP.PRODUCT_CREATE:
+      if (!isId(p.productId)) return 'productId';
+      if (!isText(p.name)) return 'name';
+      if (!isText(p.unit, 30)) return 'unit';
+      if (!isPaisa(p.pricePaisa)) return 'pricePaisa';
+      if (!(Number.isSafeInteger(p.openingQty) && p.openingQty >= 0)) return 'openingQty';
+      return null;
+    case OP.PRODUCT_UPDATE: {
+      if (!isId(p.productId)) return 'productId';
+      const c = p.changes;
+      if (c === null || typeof c !== 'object') return 'changes';
+      const keys = Object.keys(c);
+      if (keys.length === 0) return 'changes must not be empty';
+      for (const k of keys) {
+        if (k === 'name' && !isText(c.name)) return 'changes.name';
+        else if (k === 'unit' && !isText(c.unit, 30)) return 'changes.unit';
+        else if (k === 'pricePaisa' && !isPaisa(c.pricePaisa)) return 'changes.pricePaisa';
+        else if (k === 'active' && typeof c.active !== 'boolean') return 'changes.active';
+        else if (!['name', 'unit', 'pricePaisa', 'active'].includes(k)) return `changes.${k} is not editable`;
+      }
+      return null;
+    }
+    case OP.PRODUCT_DEACTIVATE:
+      return isId(p.productId) ? null : 'productId';
+    case OP.STOCK_RECEIPT:
+      if (!isId(p.productId)) return 'productId';
+      return isQty(p.qty) ? null : 'qty';
+    case OP.STOCK_LOSS:
+      if (!isId(p.productId)) return 'productId';
+      if (!isQty(p.qty)) return 'qty';
+      return LOSS_REASONS.includes(p.reason) ? null : 'reason';
+    case OP.SALE_RECORD: {
+      if (!Array.isArray(p.lines) || p.lines.length === 0) return 'lines';
+      let total = 0;
+      for (const l of p.lines) {
+        if (!isId(l?.productId)) return 'lines.productId';
+        if (!isQty(l.qty)) return 'lines.qty';
+        if (!isPaisa(l.pricePaisa)) return 'lines.pricePaisa';
+        if (l.lineTotalPaisa !== l.qty * l.pricePaisa) return 'lines.lineTotalPaisa';
+        total += l.lineTotalPaisa;
+      }
+      return p.totalPaisa === total ? null : 'totalPaisa';
+    }
+    case OP.SALE_REVERSE:
+      if (!isId(p.sale?.deviceId)) return 'sale.deviceId';
+      return isQty(p.sale.seq) ? null : 'sale.seq';
+    default:
+      return `unknown type ${type}`;
+  }
+}
+
+/**
+ * FR22, NFR11, NFR33: check structure and field types of an operation.
+ * Returns { ok: true } or { ok: false, error, unsupported? }.
+ */
+export function validateOperation(op) {
+  if (op === null || typeof op !== 'object') return { ok: false, error: 'not an object' };
+  if (!Number.isSafeInteger(op.v)) return { ok: false, error: 'version' };
+  if (op.v > OPERATION_VERSION) {
+    return { ok: false, unsupported: true, error: `version ${op.v} is newer than this build` };
+  }
+  if (!isId(op.deviceId)) return { ok: false, error: 'deviceId' };
+  if (!isQty(op.seq)) return { ok: false, error: 'seq' };
+  if (!Number.isFinite(op.deviceTime)) return { ok: false, error: 'deviceTime' };
+  if (op.clock === null || typeof op.clock !== 'object') return { ok: false, error: 'clock' };
+  for (const [id, n] of Object.entries(op.clock)) {
+    if (!isId(id) || !isQty(n)) return { ok: false, error: 'clock entry' };
+  }
+  if (vc.get(op.clock, op.deviceId) !== op.seq) return { ok: false, error: 'clock does not match seq' };
+  if (!Object.values(OP).includes(op.type)) return { ok: false, error: `unknown type ${op.type}` };
+  const error = validatePayload(op.type, op.payload);
+  return error ? { ok: false, error: `payload.${error}` } : { ok: true };
+}
+
+/** Bytes of an operation as sent on the wire (FR52). */
+export function encodedSize(value) {
+  return new TextEncoder().encode(JSON.stringify(value)).length;
+}
