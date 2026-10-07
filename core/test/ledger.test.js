@@ -179,6 +179,35 @@ describe('CRDT properties over random multi-device histories (NFR29)', () => {
     );
   });
 
+  it('converges with three or more devices editing the same field concurrently (FR39)', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.record({ device: fc.nat(3), exchange: fc.boolean(), to: fc.nat(3), price: fc.integer({ min: 1, max: 99 }) }), {
+          minLength: 3,
+          maxLength: 40,
+        }),
+        fc.array(fc.integer(), { minLength: 1 }),
+        (steps, keys) => {
+          const devices = ['A', 'B', 'C', 'D'].map((id) => replica(id));
+          devices[0].record(OP.PRODUCT_CREATE, { productId: 'p', name: 'X', unit: 'pcs', pricePaisa: 100, openingQty: 0 });
+          for (const d of devices.slice(1)) d.receive(devices[0].opsMissingFrom(d.clock));
+          for (const s of steps) {
+            const d = devices[s.device];
+            if (s.exchange) devices[s.to].receive(d.opsMissingFrom(devices[s.to].clock));
+            else d.record(OP.PRODUCT_UPDATE, { productId: 'p', changes: { pricePaisa: s.price * 100 } });
+          }
+          const ops = allOps(devices);
+          const prints = devices.map((d, i) => {
+            d.receive(permute(ops, keys.map((k) => k * (i + 1))));
+            return fingerprint(d.ledger);
+          });
+          expect(new Set(prints).size).toBe(1);
+        },
+      ),
+      { numRuns: 500 },
+    );
+  });
+
   it('merging is commutative and associative over batches (FR36)', () => {
     fc.assert(
       fc.property(histories, fc.array(fc.integer(), { minLength: 1 }), (actions, keys) => {

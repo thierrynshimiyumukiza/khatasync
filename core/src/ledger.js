@@ -34,13 +34,20 @@ function stockEntry(ledger, productId) {
   return (ledger.stock[productId] ??= { inc: {}, dec: {}, ret: {} });
 }
 
-/** FR39: does a write by `op` replace the register `current`? */
+/**
+ * FR39: does a write by `op` replace the register `current`?
+ *
+ * Writes are ordered by (sum of vector clock entries, device identifier). If a happened before
+ * b then sum(a) < sum(b), so a causally later write always wins. Unlike "causal order, else
+ * device id", this is a total order, so the result does not depend on arrival order even with
+ * three or more concurrent writers (see docs/decisions/0003-register-total-order.md).
+ */
 export function writeWins(op, current) {
   if (!current) return true;
-  const rel = vc.compare(op.clock, current.clock);
-  if (rel === 'after') return true;
-  if (rel === 'concurrent') return op.deviceId > current.deviceId;
-  return false; // 'before' or 'equal'
+  const a = vc.sum(op.clock);
+  const b = vc.sum(current.clock);
+  if (a !== b) return a > b;
+  return op.deviceId > current.deviceId;
 }
 
 function setField(product, field, value, op) {

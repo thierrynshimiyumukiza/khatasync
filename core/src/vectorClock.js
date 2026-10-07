@@ -61,6 +61,16 @@ export function compare(a, b) {
   return 'concurrent';
 }
 
+/**
+ * Sum of all entries. If a happened before b then sum(a) < sum(b), so ordering by the sum
+ * (with a tie-breaker) gives a total order that respects causality (used by FR39).
+ */
+export function sum(clock) {
+  let s = 0;
+  for (const n of Object.values(clock)) s += n;
+  return s;
+}
+
 /** Element-wise minimum over a list of clocks (used for checkpoints, FR72). */
 export function meet(clocks) {
   if (clocks.length === 0) return {};
