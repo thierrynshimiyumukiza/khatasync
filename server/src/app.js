@@ -3,7 +3,7 @@
 
 import express from 'express';
 import { existsSync } from 'node:fs';
-import { RelayError } from '@khatasync/core';
+import { RelayError, encodeOps, decodeOps } from '@khatasync/core';
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -63,13 +63,24 @@ export function createApp(relay, { staticDir } = {}) {
   // FR43
   app.get('/api/sync/clock', handle(async (req) => relay.getClock(authFrom(req))));
 
-  // FR44, FR46
-  app.post('/api/sync/push', handle(async (req) =>
-    relay.push(authFrom(req), req.body?.ops, { bytesIn: Number(req.get('content-length') ?? 0) }),
-  ));
+  // FR44, FR46. Clients may send the compact wire format (enc: 'w1') or plain operations.
+  app.post('/api/sync/push', handle(async (req) => {
+    let ops = req.body?.ops;
+    if (req.body?.enc === 'w1') {
+      try {
+        ops = decodeOps(ops);
+      } catch {
+        throw new RelayError(400, 'malformed operation batch');
+      }
+    }
+    return relay.push(authFrom(req), ops, { bytesIn: Number(req.get('content-length') ?? 0) });
+  }));
 
   // FR45
-  app.post('/api/sync/pull', handle(async (req) => relay.pull(authFrom(req), req.body?.clock)));
+  app.post('/api/sync/pull', handle(async (req) => {
+    const result = await relay.pull(authFrom(req), req.body?.clock);
+    return req.body?.enc === 'w1' ? { ...result, enc: 'w1', ops: encodeOps(result.ops) } : result;
+  }));
 
   // FR04, FR05
   app.get('/api/devices', handle(async (req) => relay.listDevices(authFrom(req))));

@@ -1,5 +1,8 @@
 // Transport that talks to the HTTP server (SRS Table 6.2). Uses fetch, which exists in both
 // browsers and Node, so the same code runs in the app and in tests.
+// Operations travel in the compact wire format (core/src/wire.js, decision 0005).
+
+import { encodeOps, decodeOps } from './wire.js';
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -35,8 +38,11 @@ export function httpRegistration(baseUrl) {
 export function httpTransport(baseUrl, auth) {
   return {
     getClock: () => call(baseUrl, '/api/sync/clock', { auth }),
-    push: (ops) => call(baseUrl, '/api/sync/push', { method: 'POST', body: { ops }, auth }),
-    pull: (clock) => call(baseUrl, '/api/sync/pull', { method: 'POST', body: { clock }, auth }),
+    push: (ops) => call(baseUrl, '/api/sync/push', { method: 'POST', body: { enc: 'w1', ops: encodeOps(ops) }, auth }),
+    pull: async (clock) => {
+      const res = await call(baseUrl, '/api/sync/pull', { method: 'POST', body: { enc: 'w1', clock }, auth });
+      return { ...res, ops: res.enc === 'w1' ? decodeOps(res.ops) : res.ops };
+    },
     listDevices: () => call(baseUrl, '/api/devices', { auth }),
     removeDevice: (deviceId) => call(baseUrl, `/api/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE', auth }),
   };

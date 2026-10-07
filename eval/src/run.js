@@ -30,6 +30,7 @@ function aggregate(runs) {
     meanStockAbsError: mean(runs.map((r) => r.stockAbsError)),
     duplicateApplications: runs.reduce((a, r) => a + r.duplicateApplications, 0),
     meanBytesPerSync: mean(runs.map((r) => r.bytesTransferred / Math.max(1, r.syncs))),
+    meanRawBytesPerSync: mean(runs.map((r) => r.rawBytesTransferred / Math.max(1, r.syncs))),
   };
 }
 
@@ -109,6 +110,7 @@ async function main() {
     duplicateApplications: r.duplicateApplications,
     syncs: r.syncs,
     bytesTransferred: r.bytesTransferred,
+    rawBytesTransferred: r.rawBytesTransferred,
   }))));
 
   const charts = [
@@ -143,11 +145,11 @@ async function main() {
   for (const [file, svg] of charts) await writeFile(path.join(OUT, 'charts', file), svg);
 
   // Human-readable summary.
-  const line = (r, key) => `| ${r[key]} | ${r.mode} | ${pct(r.correctRate)} | ${pct(r.convergedRate)} | ${pct(r.meanDataLossRate)} | ${r.meanStockAbsError.toFixed(1)} | ${r.duplicateApplications} | ${Math.round(r.meanBytesPerSync)} |`;
+  const line = (r, key) => `| ${r[key]} | ${r.mode} | ${pct(r.correctRate)} | ${pct(r.convergedRate)} | ${pct(r.meanDataLossRate)} | ${r.meanStockAbsError.toFixed(1)} | ${r.duplicateApplications} | ${Math.round(r.meanBytesPerSync)} | ${Math.round(r.meanRawBytesPerSync)} |`;
   const table = (title, rows, key) => [
     `### ${title}`, '',
-    `| ${key} | mode | correct | converged | sales lost | stock error | duplicates | bytes/sync |`,
-    '|---|---|---|---|---|---|---|---|',
+    `| ${key} | mode | correct | converged | sales lost | stock error | duplicates | bytes/sync | bytes/sync (plain JSON) |`,
+    '|---|---|---|---|---|---|---|---|---|',
     ...rows.map((r) => line(r, key)), '',
   ].join('\n');
   const md = [

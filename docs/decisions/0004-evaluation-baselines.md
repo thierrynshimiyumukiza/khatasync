@@ -44,6 +44,6 @@ is still wrong in every run, because stock is replicated as an absolute number.
 - `lww-doc`: no sales lost, but stock wrong in 100% of random runs (mean error grows with devices and history).
 - Both LWW modes report "converged": every device agrees on a wrong ledger, which is the silent failure
   described in the Problem Statement.
-- **Honest cost:** CRDT bytes per sync grow with the number of devices (2.3 KB at 2 devices,
+- **Cost (before decision 0005):** CRDT bytes per sync grew with the number of devices (2.3 KB at 2 devices,
   9.4 KB at 8), because every operation carries a vector clock (NFR23). At 8 devices that is more than
-  `lww-doc` (7.1 KB). Possible future work: send clocks as deltas against the previous operation.
+  `lww-doc` (7.1 KB). Fixed by the compact wire format: 4.9 KB at 8 devices (decision 0005).

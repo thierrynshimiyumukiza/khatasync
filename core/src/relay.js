@@ -3,7 +3,8 @@
 // The relay stores and forwards operations; it never merges or reorders them (FR46).
 
 import * as vc from './vectorClock.js';
-import { validateOperation, opKey, encodedSize } from './operation.js';
+import { validateOperation, opKey } from './operation.js';
+import { wireSize } from './wire.js';
 
 export class RelayError extends Error {
   constructor(status, message) {
@@ -81,7 +82,6 @@ export class MemoryRelay {
       ownerDeviceId: deviceId,
       devices: new Map([[deviceId, { deviceId, label, joinedAt: this.now(), lastSeenAt: this.now(), knownClock: {}, removed: false }]]),
       ops: new Map(),
-      opBytes: 0,
       clock: {},
     });
     return { shopId, shopCode, clock: {} };
@@ -102,7 +102,7 @@ export class MemoryRelay {
   /** FR43: the server clock, plus the stable clock every active device has reached (FR72). */
   async getClock(auth) {
     const { shop } = this.#auth(auth);
-    return { clock: { ...shop.clock }, stableClock: stableClockOf(shop), avgOpBytes: shop.ops.size ? shop.opBytes / shop.ops.size : null };
+    return { clock: { ...shop.clock }, stableClock: stableClockOf(shop), avgOpBytes: averageWireSize([...shop.ops.values()]) };
   }
 
   /** FR44, FR46: store operations the server does not have; ignore duplicates. */
@@ -113,7 +113,6 @@ export class MemoryRelay {
       (d) => vc.get(shop.clock, d),
       (op) => {
         shop.ops.set(opKey(op), structuredClone(op));
-        shop.opBytes += encodedSize(op);
         shop.clock = vc.merge(shop.clock, { [op.deviceId]: op.seq });
       },
     );
@@ -148,6 +147,13 @@ export class MemoryRelay {
     device.removed = true;
     return { removed: deviceId };
   }
+}
+
+/** Average wire size per operation over the most recent operations (fallback estimate, FR52). */
+export function averageWireSize(ops, sample = 200) {
+  if (ops.length === 0) return null;
+  const recent = ops.slice(-sample);
+  return wireSize(recent) / recent.length;
 }
 
 function stableClockOf(shop) {

@@ -1,6 +1,6 @@
 // Data and time cost of a synchronization, shown before any data is spent (FR51-FR57).
 
-import { encodedSize } from './operation.js';
+import { wireSize } from './wire.js';
 
 const RECENT = 5;
 
@@ -16,7 +16,7 @@ export function averageOpSize(history, sampleOps = [], serverAvg = null) {
     const ops = withOps.reduce((a, h) => a + h.opsReceived, 0);
     return bytes / ops;
   }
-  if (sampleOps.length > 0) return encodedSize(sampleOps) / sampleOps.length;
+  if (sampleOps.length > 0) return wireSize(sampleOps) / sampleOps.length;
   return serverAvg;
 }
 
@@ -40,7 +40,7 @@ export function measuredThroughput(history) {
  * @param {number|null} [p.serverAvgOpBytes] average operation size reported by the server
  */
 export function estimateCost({ toSend, receiveCount, history, sampleOps = [], serverAvgOpBytes = null }) {
-  const sendBytes = toSend.length > 0 ? encodedSize(toSend) : 0;
+  const sendBytes = wireSize(toSend);
   const avg = averageOpSize(history, sampleOps.length ? sampleOps : toSend, serverAvgOpBytes);
   const receiveBytes = receiveCount === 0 ? 0 : avg === null ? null : Math.round(avg * receiveCount);
   const throughput = measuredThroughput(history);

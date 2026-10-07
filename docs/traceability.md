@@ -34,7 +34,7 @@ Status: ✅ implemented and tested · 🟡 partly · ⬜ not started (client app
 | FR70 BDT in paisa | `core/src/money.js` | `operation.test.js` | ✅ |
 | FR71 Sync inspector | — | — | ⬜ client |
 | FR72 Checkpoint | `Replica.takeCheckpoint`, relay `stableClock` | `replica.test.js`, `relayContract.test.js` | ✅ |
-| NFR04 Selective transfer | `opsMissingFrom`, relay `pull` | `sync.test.js` | ✅ |
+| NFR04 Selective transfer | `opsMissingFrom`, relay `pull`, compact wire format `core/src/wire.js` | `sync.test.js`, `wire.test.js` | ✅ |
 | NFR07 HTTPS | — | — | ⬜ deployment (Step 10) |
 | NFR08, NFR09 Shop scope, device auth | relays, `app.js` headers | contract + HTTP tests | ✅ |
 | NFR10 Log immutability | no update/delete path in relay or replica | code review | ✅ |

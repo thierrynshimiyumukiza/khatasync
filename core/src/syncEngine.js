@@ -5,6 +5,7 @@
 
 import * as vc from './vectorClock.js';
 import { encodedSize } from './operation.js';
+import { wireSize } from './wire.js';
 import { estimateCost } from './costEstimator.js';
 
 export class SyncEngine {
@@ -57,7 +58,8 @@ export class SyncEngine {
       // FR44: push only what the server lacks (recomputed in case the plan is stale).
       const toSend = this.replica.opsMissingFrom(plan.serverClock);
       if (toSend.length > 0) {
-        entry.bytesSent = encodedSize(toSend);
+        entry.bytesSent = wireSize(toSend); // bytes in the compact wire format (decision 0005)
+        entry.rawBytesSent = encodedSize(toSend);
         const pushed = await this.transport.push(toSend);
         entry.opsSent = pushed.accepted;
         entry.pushRejected = pushed.rejected?.length ?? 0;
@@ -65,7 +67,8 @@ export class SyncEngine {
 
       // FR45: pull only what this device lacks.
       const pulled = await this.transport.pull(this.replica.clock);
-      entry.bytesReceived = pulled.ops.length > 0 ? encodedSize(pulled.ops) : 0;
+      entry.bytesReceived = wireSize(pulled.ops);
+      entry.rawBytesReceived = pulled.ops.length > 0 ? encodedSize(pulled.ops) : 0;
       entry.opsReceived = pulled.ops.length;
       const merge = this.replica.receive(pulled.ops);
 

@@ -173,6 +173,8 @@ export async function runScenario(scenario, mode) {
     duplicateApplications: sim.duplicateApplications(), // FR67
     syncs: histories.length,
     bytesTransferred: histories.reduce((a, h) => a + (h.bytesSent ?? 0) + (h.bytesReceived ?? 0), 0),
+    // Same operations as plain JSON, without the compact wire format (decision 0005).
+    rawBytesTransferred: histories.reduce((a, h) => a + (h.rawBytesSent ?? h.bytesSent ?? 0) + (h.rawBytesReceived ?? h.bytesReceived ?? 0), 0),
   };
 }
 

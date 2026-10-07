@@ -1,7 +1,7 @@
 // The relay contract (core/src/relay.js) backed by SQLite. Stores and forwards operations;
 // never modifies, reorders or merges them (FR46).
 
-import { RelayError, acceptBatch, randomId, randomShopCode, vectorClock as vc, encodedSize } from '@khatasync/core';
+import { RelayError, acceptBatch, randomId, randomShopCode, vectorClock as vc, encodedSize, averageWireSize } from '@khatasync/core';
 import { transaction } from './db.js';
 
 const rowToOp = (r) => ({
@@ -29,7 +29,7 @@ export class SqliteRelay {
       removeDevice: q('UPDATE devices SET removed = 1 WHERE shop_id = ? AND device_id = ?'),
       activeDevices: q('SELECT device_id, label, joined_at, last_seen_at, known_clock FROM devices WHERE shop_id = ? AND removed = 0 ORDER BY joined_at, device_id'),
       clock: q('SELECT device_id, MAX(seq) AS seq FROM operations WHERE shop_id = ? GROUP BY device_id'),
-      avgSize: q('SELECT AVG(size) AS avg FROM operations WHERE shop_id = ?'),
+      recentOps: q('SELECT * FROM operations WHERE shop_id = ? ORDER BY received_at DESC, device_id, seq DESC LIMIT 200'),
       insertOp: q(`INSERT OR IGNORE INTO operations
         (shop_id, device_id, seq, type, payload, clock, device_time, version, size, received_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
@@ -75,11 +75,11 @@ export class SqliteRelay {
   async getClock(auth) {
     this.#auth(auth);
     const devices = this.sql.activeDevices.all(auth.shopId);
-    const avg = this.sql.avgSize.get(auth.shopId).avg;
+    const recent = this.sql.recentOps.all(auth.shopId).map(rowToOp);
     return {
       clock: this.#clock(auth.shopId),
       stableClock: vc.meet(devices.map((d) => JSON.parse(d.known_clock))),
-      avgOpBytes: avg ?? null,
+      avgOpBytes: averageWireSize(recent),
     };
   }
 
