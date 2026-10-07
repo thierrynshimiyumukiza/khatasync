@@ -1,0 +1,326 @@
+// The app's data layer: a Replica persisted in IndexedDB, plus registration and synchronization.
+//
+// Write order for a local change (FR15, NFR18):
+//   1. build the operation;  2. commit it and the clock to IndexedDB;  3. apply it in memory;
+//   4. commit the changed derived records.  Only then is "recorded" shown to the user.
+// If the app stops between 2 and 4, the derived state is older than the log; on the next start
+// this is detected and the derived state is rebuilt from the log (FR26, NFR19).
+
+import {
+  Replica, SyncEngine, OP, opKey, httpTransport, httpRegistration, randomId,
+  vectorClock as vc, fingerprint,
+} from '@khatasync/core';
+import { openDb, transact, getAll, get } from './idb.js';
+
+const SELF = 'self';
+
+/** Product, stock and sale keys touched by a set of operations. */
+function touchedKeys(ops, ledger) {
+  const products = new Set();
+  const sales = new Set();
+  for (const op of ops) {
+    const p = op.payload;
+    if (p.productId) products.add(p.productId);
+    if (op.type === OP.SALE_RECORD) {
+      sales.add(opKey(op));
+      for (const l of p.lines) products.add(l.productId);
+    }
+    if (op.type === OP.SALE_REVERSE) {
+      const key = `${p.sale.deviceId}#${p.sale.seq}`;
+      sales.add(key);
+      for (const l of ledger.sales[key]?.lines ?? []) products.add(l.productId);
+    }
+  }
+  return { products, sales };
+}
+
+function clockOfOps(ops) {
+  const clock = {};
+  for (const op of ops) if (op.seq > vc.get(clock, op.deviceId)) clock[op.deviceId] = op.seq;
+  return clock;
+}
+
+export class ShopStore {
+  constructor({ db, baseUrl, now }) {
+    this.db = db;
+    this.baseUrl = baseUrl;
+    this.now = now;
+    this.device = null;
+    this.replica = null;
+    this.engine = null;
+    this.history = [];
+    this.serverClock = {};
+    this.persisted = new Set(); // keys of operations already in IndexedDB
+    this.listeners = new Set();
+    this.lastMerge = null;
+    this.syncing = false;
+    this.serverReachable = null; // result of the last request to the server: true, false or unknown
+    this.deviceLabels = {}; // deviceId -> label, cached from the server's device list (FR19)
+  }
+
+  /** Open the database and load everything (FR20: works with no network). */
+  static async open({ indexedDB = globalThis.indexedDB, dbName, baseUrl = '', now = () => Date.now() } = {}) {
+    const db = await openDb(indexedDB, dbName);
+    const store = new ShopStore({ db, baseUrl, now });
+    await store.#load();
+    return store;
+  }
+
+  subscribe(fn) {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  #emit() {
+    for (const fn of this.listeners) fn(this);
+  }
+
+  get registered() {
+    return Boolean(this.device?.shopId);
+  }
+
+  get settings() {
+    return this.device?.settings ?? { autoSync: false };
+  }
+
+  async #load() {
+    this.device = (await get(this.db, 'device', SELF)) ?? null;
+    if (!this.device) {
+      // FR02: a stable unique identifier, created once at first launch.
+      this.device = { id: SELF, deviceId: randomId(16), label: '', shopId: null, shopCode: null, isOwner: false, createdAt: this.now(), settings: { autoSync: false } };
+      await transact(this.db, ['device'], 'readwrite', (tx) => tx.objectStore('device').put(this.device));
+    }
+    const [ops, pending, products, stock, sales, history, checkpoint, derivedMeta, serverMeta] = await Promise.all([
+      getAll(this.db, 'operations'),
+      getAll(this.db, 'pending'),
+      getAll(this.db, 'products'),
+      getAll(this.db, 'stock'),
+      getAll(this.db, 'sales'),
+      getAll(this.db, 'syncHistory'),
+      get(this.db, 'checkpoint', SELF),
+      get(this.db, 'meta', 'derived'),
+      get(this.db, 'meta', 'server'),
+    ]);
+    this.deviceLabels = (await get(this.db, 'meta', 'devices'))?.labels ?? {};
+    const clock = clockOfOps(ops); // the log is the source of truth (SRS 6.2.1)
+    const strip = (rec, key) => {
+      const { [key]: _drop, ...rest } = rec;
+      return rest;
+    };
+    const ledger = {
+      products: Object.fromEntries(products.map((p) => [p.productId, p])),
+      stock: Object.fromEntries(stock.map((s) => [s.productId, strip(s, 'productId')])),
+      sales: Object.fromEntries(sales.map((s) => [s.key, strip(s, 'key')])),
+    };
+    this.replica = Replica.restore({
+      deviceId: this.device.deviceId,
+      now: this.now,
+      clock,
+      ops,
+      pending,
+      ledger,
+      checkpoint: checkpoint ? { clock: checkpoint.clock, ledger: checkpoint.ledger } : null,
+    });
+    for (const op of ops) this.persisted.add(opKey(op));
+    this.history = history.sort((a, b) => a.startedAt - b.startedAt);
+    this.serverClock = serverMeta?.clock ?? {};
+
+    // NFR19: derived state older than the log (interrupted write) → rebuild from the log.
+    if (!derivedMeta || !vc.equal(derivedMeta.clock, clock)) {
+      this.replica.rebuild();
+      await this.#persistAllDerived();
+      this.rebuiltOnLoad = true;
+    }
+    this.#makeEngine();
+  }
+
+  #makeEngine() {
+    if (!this.registered) return;
+    const auth = { shopId: this.device.shopId, shopCode: this.device.shopCode, deviceId: this.device.deviceId };
+    this.transport = httpTransport(this.baseUrl, auth);
+    this.engine = new SyncEngine({ replica: this.replica, transport: this.transport, history: this.history, now: this.now });
+  }
+
+  async #saveDevice() {
+    await transact(this.db, ['device'], 'readwrite', (tx) => tx.objectStore('device').put(this.device));
+  }
+
+  // ------------------------------------------------------------- registration (FR01, FR03)
+
+  async createShop(label) {
+    const { shopId, shopCode } = await httpRegistration(this.baseUrl).createShop({ deviceId: this.device.deviceId, label });
+    Object.assign(this.device, { label, shopId, shopCode, isOwner: true });
+    await this.#saveDevice();
+    this.#makeEngine();
+    this.#emit();
+  }
+
+  async joinShop(shopId, shopCode, label) {
+    await httpRegistration(this.baseUrl).joinShop({ shopId, shopCode, deviceId: this.device.deviceId, label });
+    Object.assign(this.device, { label, shopId, shopCode, isOwner: false });
+    await this.#saveDevice();
+    this.#makeEngine();
+    this.#emit();
+  }
+
+  async setSetting(name, value) {
+    this.device.settings = { ...this.settings, [name]: value };
+    await this.#saveDevice();
+    this.#emit();
+  }
+
+  // ------------------------------------------------------------- local changes
+
+  /** Record a change. Resolves only after it is safely stored (FR14, FR15, NFR01, NFR18). */
+  async record(type, payload) {
+    const op = this.replica.prepare(type, payload);
+    await transact(this.db, ['operations', 'clock'], 'readwrite', (tx) => {
+      tx.objectStore('operations').put(op);
+      tx.objectStore('clock').put({ id: SELF, entries: vc.merge(this.replica.clock, { [op.deviceId]: op.seq }), updatedAt: this.now() });
+    });
+    this.persisted.add(opKey(op));
+    const report = this.replica.receive([op]);
+    if (report.applied !== 1) throw new Error('local operation could not be applied');
+    await this.#persistDerived([op]);
+    this.#emit();
+    return op;
+  }
+
+  async #persistDerived(ops) {
+    const ledger = this.replica.ledger;
+    const { products, sales } = touchedKeys(ops, ledger);
+    await transact(this.db, ['products', 'stock', 'sales', 'meta'], 'readwrite', (tx) => {
+      for (const id of products) {
+        if (ledger.products[id]) tx.objectStore('products').put(ledger.products[id]);
+        if (ledger.stock[id]) tx.objectStore('stock').put({ productId: id, ...ledger.stock[id] });
+      }
+      for (const key of sales) if (ledger.sales[key]) tx.objectStore('sales').put({ key, ...ledger.sales[key] });
+      tx.objectStore('meta').put({ id: 'derived', clock: { ...this.replica.clock } });
+    });
+  }
+
+  async #persistAllDerived() {
+    const ledger = this.replica.ledger;
+    await transact(this.db, ['products', 'stock', 'sales', 'meta'], 'readwrite', (tx) => {
+      for (const s of ['products', 'stock', 'sales']) tx.objectStore(s).clear();
+      for (const p of Object.values(ledger.products)) tx.objectStore('products').put(p);
+      for (const [productId, s] of Object.entries(ledger.stock)) tx.objectStore('stock').put({ productId, ...s });
+      for (const [key, s] of Object.entries(ledger.sales)) tx.objectStore('sales').put({ key, ...s });
+      tx.objectStore('meta').put({ id: 'derived', clock: { ...this.replica.clock } });
+    });
+  }
+
+  // ------------------------------------------------------------- synchronization
+
+  /** FR51-FR53: what a synchronization would cost. Requires a connection. */
+  async plan() {
+    if (!this.engine) throw new Error('This device is not registered to a shop yet.');
+    return this.#reach(() => this.engine.plan());
+  }
+
+  /** Remember whether the server answered, so the UI does not claim it is reachable when it is not. */
+  async #reach(fn) {
+    try {
+      const result = await fn();
+      this.serverReachable = true;
+      return result;
+    } catch (error) {
+      if (!error?.status) this.serverReachable = false; // network failure, not an HTTP error
+      this.#emit();
+      throw error;
+    }
+  }
+
+  /** FR42-FR50: run a synchronization the user confirmed (or automatic sync, FR49/FR54). */
+  async sync(plan) {
+    if (!this.engine) throw new Error('This device is not registered to a shop yet.');
+    if (this.syncing) throw new Error('A synchronization is already running.');
+    this.syncing = true;
+    this.#emit();
+    let entry;
+    try {
+      entry = await this.#reach(() => this.engine.sync(plan));
+      this.serverClock = vc.merge(plan?.serverClock ?? {}, vc.merge(this.serverClock, this.replica.clock));
+      this.lastMerge = entry.merge;
+    } catch (error) {
+      entry = error.syncEntry;
+      throw error;
+    } finally {
+      this.syncing = false;
+      await this.#persistAfterSync(entry);
+      this.#emit();
+    }
+    return entry;
+  }
+
+  // NFR20: received operations are written in one transaction, after they were fully received,
+  // validated and applied in memory.
+  async #persistAfterSync(entry) {
+    const newOps = [...this.replica.log.values()].filter((op) => !this.persisted.has(opKey(op)));
+    await transact(
+      this.db,
+      ['operations', 'clock', 'pending', 'syncHistory', 'checkpoint', 'meta'],
+      'readwrite',
+      (tx) => {
+        for (const op of newOps) tx.objectStore('operations').put(op);
+        tx.objectStore('clock').put({ id: SELF, entries: { ...this.replica.clock }, updatedAt: this.now() });
+        tx.objectStore('pending').clear();
+        for (const op of this.replica.pending.values()) tx.objectStore('pending').put(op);
+        if (entry) tx.objectStore('syncHistory').put(entry);
+        if (this.replica.checkpoint) tx.objectStore('checkpoint').put({ id: SELF, ...this.replica.checkpoint, createdAt: this.now() });
+        tx.objectStore('meta').put({ id: 'server', clock: this.serverClock });
+      },
+    );
+    for (const op of newOps) this.persisted.add(opKey(op));
+    if (newOps.length > 0) await this.#persistDerived(newOps);
+  }
+
+  // ------------------------------------------------------------- views used by the UI
+
+  /** FR24: operations recorded here that the server has not accepted yet. */
+  get unsyncedCount() {
+    const self = this.device.deviceId;
+    return Math.max(0, vc.get(this.replica.clock, self) - vc.get(this.serverClock, self));
+  }
+
+  /** FR25: time of the last successful synchronization. */
+  get lastSuccessfulSync() {
+    return [...this.history].reverse().find((h) => h.result === 'ok')?.startedAt ?? null;
+  }
+
+  /** FR04. Also caches device labels so sales can show which phone recorded them offline. */
+  async listDevices() {
+    const devices = await this.transport.listDevices();
+    for (const d of devices) this.deviceLabels[d.deviceId] = d.label;
+    await transact(this.db, ['meta'], 'readwrite', (tx) => tx.objectStore('meta').put({ id: 'devices', labels: this.deviceLabels }));
+    return devices;
+  }
+
+  async removeDevice(deviceId) {
+    return this.transport.removeDevice(deviceId);
+  }
+
+  /** FR26: rebuild derived state from the log on request. */
+  async rebuild() {
+    this.replica.rebuild();
+    await this.#persistAllDerived();
+    this.#emit();
+  }
+
+  /** FR60: the operation log and derived summaries as a file. */
+  exportData() {
+    return {
+      exportedAt: new Date(this.now()).toISOString(),
+      device: { deviceId: this.device.deviceId, label: this.device.label, shopId: this.device.shopId },
+      clock: this.replica.clock,
+      ledgerFingerprint: fingerprint(this.replica.ledger),
+      operations: [...this.replica.log.values()],
+    };
+  }
+
+  /** NFR24: stored operations and storage used. */
+  async storageInfo() {
+    const estimate = (await globalThis.navigator?.storage?.estimate?.()) ?? {};
+    return { operations: this.replica.log.size, usageBytes: estimate.usage ?? null, quotaBytes: estimate.quota ?? null };
+  }
+}

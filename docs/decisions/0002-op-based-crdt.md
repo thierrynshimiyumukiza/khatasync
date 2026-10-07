@@ -36,7 +36,7 @@ commutativity and associativity over batches; exactly-once application. Mutation
 breaking the concurrent-edit tie-break or the reversal rule makes these tests fail.
 
 ## Consequences
-- **SRS text to update in P2:** 8.1.3 says counters are merged with the element-wise maximum.
+- **SRS updated (8.1.3, 2026-10-07):** previously said counters are merged with the element-wise maximum.
   The implemented design reaches the same converged values by applying operations exactly once;
   the `ret` counter is an addition for reversals.
 - Only missing operations travel over the network (NFR04).

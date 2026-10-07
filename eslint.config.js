@@ -11,7 +11,7 @@ export default [
       globals: { ...globals.node },
     },
     rules: {
-      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
   {
@@ -23,5 +23,10 @@ export default [
   {
     files: ['client/src/**/*.js'],
     languageOptions: { globals: { ...globals.browser, ...globals.serviceworker } },
+  },
+  {
+    // Placeholders replaced at build time by client/vite.config.js.
+    files: ['client/src/sw-template.js'],
+    languageOptions: { globals: { __PRECACHE__: 'readonly' } },
   },
 ];

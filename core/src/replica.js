@@ -34,6 +34,25 @@ export class Replica {
     this.applyCount = new Map(); // opKey -> times applied; must never exceed 1 (FR67 evidence)
   }
 
+  /**
+   * Restore a replica from persisted state without replaying the log (NFR02).
+   * `ledger` must be the derived state for exactly `clock`; callers rebuild otherwise (NFR19).
+   */
+  static restore({ deviceId, now, clock, ops = [], pending = [], ledger, checkpoint = null }) {
+    const r = new Replica({ deviceId, now });
+    r.clock = { ...clock };
+    for (const op of ops) r.log.set(opKey(op), op);
+    for (const op of pending) r.pending.set(opKey(op), op);
+    r.ledger = ledger ?? emptyLedger();
+    r.checkpoint = checkpoint;
+    return r;
+  }
+
+  /** Build the next local operation without applying it, so it can be persisted first (FR15). */
+  prepare(type, payload) {
+    return createOperation({ deviceId: this.deviceId, clock: this.clock, type, payload, deviceTime: this.now() }).op;
+  }
+
   /** Record a local change (FR06-FR19). The operation is applied before it is returned. */
   record(type, payload) {
     const { op } = createOperation({

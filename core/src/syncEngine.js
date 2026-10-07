@@ -4,7 +4,7 @@
 // state and the next attempt continues from what was already exchanged (FR47).
 
 import * as vc from './vectorClock.js';
-import { encodedSize } from './operation.js';
+import { encodedSize, opKey } from './operation.js';
 import { wireSize } from './wire.js';
 import { estimateCost } from './costEstimator.js';
 
@@ -60,6 +60,7 @@ export class SyncEngine {
       if (toSend.length > 0) {
         entry.bytesSent = wireSize(toSend); // bytes in the compact wire format (decision 0005)
         entry.rawBytesSent = encodedSize(toSend);
+        entry.sentKeys = toSend.slice(0, 200).map(opKey); // shown by the inspector (FR71)
         const pushed = await this.transport.push(toSend);
         entry.opsSent = pushed.accepted;
         entry.pushRejected = pushed.rejected?.length ?? 0;
@@ -70,6 +71,7 @@ export class SyncEngine {
       entry.bytesReceived = wireSize(pulled.ops);
       entry.rawBytesReceived = pulled.ops.length > 0 ? encodedSize(pulled.ops) : 0;
       entry.opsReceived = pulled.ops.length;
+      entry.receivedKeys = pulled.ops.slice(0, 200).map(opKey);
       const merge = this.replica.receive(pulled.ops);
 
       // FR72: checkpoint at the clock every registered device is known to have reached.

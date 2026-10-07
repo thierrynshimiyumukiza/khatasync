@@ -39,5 +39,5 @@ the operation vector clock, with the device identifier used as a tie breaker").
 ## Verification
 - With the original rule, the new property test fails within ~100 random cases; with option C it
   passes 500 cases. The full suite (51 tests) and 25 random harness scenarios pass.
-- **SRS text to update in P2:** 8.1.3, third bullet ("When they are concurrent, the tie is broken
-  by comparing device identifiers") should describe the (clock sum, device id) order and why.
+- **SRS updated (8.1.3, 2026-10-07):** third bullet ("When they are concurrent, the tie is broken
+  by comparing device identifiers") now describes the (clock sum, device id) order and why.
