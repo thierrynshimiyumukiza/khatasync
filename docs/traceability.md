@@ -40,7 +40,7 @@ Browser test record: `docs/evidence/step8-browser/README.md`
 | NFR01 Local write completion | `ShopStore.record` (no network) | browser test 9 | ✅ |
 | NFR02 Cached derived state | `Replica.restore`, IndexedDB derived stores | client test (no rebuild on reopen) | ✅ |
 | NFR03, NFR04 Merge cost, selective transfer | `Replica.receive` (only received ops), `opsMissingFrom`, `wire.js` | sync + wire tests | ✅ |
-| NFR05 Low-end devices | plain JS, no framework | — | 🟡 Step 10 |
+| NFR05 Low-end devices | plain JS, no framework; `/bench.html` | laptop baseline in `docs/evidence/step10-phones/benchmark.md`; phones pending | 🟡 Step 10 |
 | NFR06 Application size | 75 KB JS / 23 KB gzipped, 7 KB CSS | `npm run build` | ✅ |
 | NFR07 HTTPS | — | — | ⬜ Step 10 (tunnel) |
 | NFR08, NFR09 Shop scope, device auth | relays, `app.js` headers | contract + HTTP tests | ✅ |

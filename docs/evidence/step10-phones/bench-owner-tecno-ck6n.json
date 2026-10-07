@@ -1,0 +1,20 @@
+{
+  "startedAt": "2026-10-07T05:41:30.902Z",
+  "device": {
+    "userAgent": "Mozilla/5.0 (Linux; arm_64; Android 14; TECNO CK6n) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.7871.40 YaBrowser/26.8.7.40.00 Mobile Safari/537.36",
+    "cpuCores": 8,
+    "memoryGb": 8,
+    "screen": "360x800 @3x"
+  },
+  "tests": [
+    { "name": "Save one sale (stored on the phone)", "display": "4.4 ms median", "detail": "95% of sales under 6.9 ms", "medianMs": 4.4000000059604645, "p95Ms": 6.899999991059303 },
+    { "name": "Open the app with 220 stored entries", "display": "17 ms", "openMs": 17.200000002980232, "rebuilt": false },
+    { "name": "Merge 1000 entries arriving out of order", "display": "9.3 ms", "detail": "1000 applied, 0 waiting", "size": 1000, "mergeMs": 9.300000011920929 },
+    { "name": "Rebuild figures from 1000 entries", "display": "6.6 ms", "size": 1000, "rebuildMs": 6.600000008940697, "identical": true },
+    { "name": "Encode 1000 entries for sending", "display": "122 KB", "detail": "8.9 ms; plain JSON would be 215 KB", "size": 1000, "encodeMs": 8.900000005960464, "wireBytes": 124922, "plainBytes": 220196 },
+    { "name": "Merge 5000 entries arriving out of order", "display": "55 ms", "detail": "5000 applied, 0 waiting", "size": 5000, "mergeMs": 54.8999999910593 },
+    { "name": "Rebuild figures from 5000 entries", "display": "34 ms", "size": 5000, "rebuildMs": 33.79999999701977, "identical": true },
+    { "name": "Encode 5000 entries for sending", "display": "614 KB", "detail": "24 ms; plain JSON would be 1092 KB", "size": 5000, "encodeMs": 23.69999998807907, "wireBytes": 628762, "plainBytes": 1118079 }
+  ],
+  "finishedAt": "2026-10-07T05:41:32.797Z"
+}

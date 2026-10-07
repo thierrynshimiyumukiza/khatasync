@@ -26,10 +26,11 @@ winget install Cloudflare.cloudflared
 | 7 | Airplane mode off, sync both (staff, owner, staff) | FR42–FR48 | both show stock −1 and an oversold warning |
 | 8 | Inspector on both phones | FR41, FR71 | same ledger fingerprint |
 | 9 | Sync screen: estimate vs "Sync finished" bytes | FR52, FR55 | estimate close to actual |
-| 10 | Time to record a one-item sale (stopwatch, 5 tries) | NFR01, NFR13 | note the median |
+| 10 | Time to record a one-item sale by hand (stopwatch, 5 tries, includes tapping) | NFR13 | note the median |
 | 11 | Inspector → Rebuild with ~500 entries (use Merge lab or repeated sales) | FR26, NFR05 | note the time |
 | 12 | Merge lab on a phone, step through | FR62 | KhataSync correct, LWW wrong |
 | 13 | Owner removes staff phone; staff tries to sync | FR05 | staff is refused, data kept |
+| 14 | Open `/bench.html` on each phone, wait for "Finished", copy results into `docs/evidence/step10-phones/benchmark.md` | NFR01, NFR02, NFR05 | timings recorded |
 
 Phone model, Android version, Chrome version and free storage should be written at the top of the
 evidence file.
