@@ -8,3 +8,4 @@ export { LwwReplica, LwwRelay, syncLww, mergeRecordSets } from './lww.js';
 export { MemoryRelay, RelayError, memoryTransport, acceptBatch, randomId, randomShopCode } from './relay.js';
 export { SyncEngine } from './syncEngine.js';
 export * from './costEstimator.js';
+export { httpTransport, httpRegistration, HttpError } from './httpTransport.js';

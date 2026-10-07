@@ -1,0 +1,139 @@
+// The relay contract (core/src/relay.js) backed by SQLite. Stores and forwards operations;
+// never modifies, reorders or merges them (FR46).
+
+import { RelayError, acceptBatch, randomId, randomShopCode, vectorClock as vc, encodedSize } from '@khatasync/core';
+import { transaction } from './db.js';
+
+const rowToOp = (r) => ({
+  v: r.version,
+  deviceId: r.device_id,
+  seq: r.seq,
+  type: r.type,
+  payload: JSON.parse(r.payload),
+  clock: JSON.parse(r.clock),
+  deviceTime: r.device_time,
+});
+
+export class SqliteRelay {
+  constructor(db, { now = () => Date.now() } = {}) {
+    this.db = db;
+    this.now = now;
+    const q = (sql) => db.prepare(sql);
+    this.sql = {
+      shop: q('SELECT shop_id, shop_code, owner_device_id FROM shops WHERE shop_id = ?'),
+      insertShop: q('INSERT INTO shops (shop_id, shop_code, owner_device_id, created_at) VALUES (?, ?, ?, ?)'),
+      device: q('SELECT * FROM devices WHERE shop_id = ? AND device_id = ?'),
+      insertDevice: q('INSERT INTO devices (device_id, shop_id, label, joined_at, last_seen_at) VALUES (?, ?, ?, ?, ?)'),
+      touchDevice: q('UPDATE devices SET last_seen_at = ? WHERE shop_id = ? AND device_id = ?'),
+      setKnownClock: q('UPDATE devices SET known_clock = ? WHERE shop_id = ? AND device_id = ?'),
+      removeDevice: q('UPDATE devices SET removed = 1 WHERE shop_id = ? AND device_id = ?'),
+      activeDevices: q('SELECT device_id, label, joined_at, last_seen_at, known_clock FROM devices WHERE shop_id = ? AND removed = 0 ORDER BY joined_at, device_id'),
+      clock: q('SELECT device_id, MAX(seq) AS seq FROM operations WHERE shop_id = ? GROUP BY device_id'),
+      avgSize: q('SELECT AVG(size) AS avg FROM operations WHERE shop_id = ?'),
+      insertOp: q(`INSERT OR IGNORE INTO operations
+        (shop_id, device_id, seq, type, payload, clock, device_time, version, size, received_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+      opsAfter: q('SELECT * FROM operations WHERE shop_id = ? AND device_id = ? AND seq > ? ORDER BY seq'),
+      log: q('INSERT INTO sync_log (shop_id, device_id, kind, ops_pushed, ops_pulled, bytes_in, bytes_out, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
+    };
+  }
+
+  #auth({ shopId, shopCode, deviceId }) {
+    const shop = shopId && this.sql.shop.get(shopId);
+    if (!shop || shop.shop_code !== shopCode) throw new RelayError(401, 'unknown shop or wrong shop code'); // NFR08, NFR09
+    const device = this.sql.device.get(shopId, deviceId ?? '');
+    if (!device || device.removed) throw new RelayError(403, 'device is not registered to this shop');
+    this.sql.touchDevice.run(this.now(), shopId, deviceId);
+    return shop;
+  }
+
+  #clock(shopId) {
+    const clock = {};
+    for (const r of this.sql.clock.all(shopId)) clock[r.device_id] = r.seq;
+    return clock;
+  }
+
+  async createShop({ deviceId, label }) {
+    const shopId = randomId();
+    const shopCode = randomShopCode();
+    transaction(this.db, () => {
+      this.sql.insertShop.run(shopId, shopCode, deviceId, this.now());
+      this.sql.insertDevice.run(deviceId, shopId, label, this.now(), this.now());
+    });
+    return { shopId, shopCode, clock: {} };
+  }
+
+  async joinShop({ shopId, shopCode, deviceId, label }) {
+    const shop = this.sql.shop.get(shopId ?? '');
+    if (!shop || shop.shop_code !== shopCode) throw new RelayError(401, 'unknown shop or wrong shop code');
+    const existing = this.sql.device.get(shopId, deviceId);
+    if (existing?.removed) throw new RelayError(403, 'device was removed from this shop');
+    if (!existing) this.sql.insertDevice.run(deviceId, shopId, label, this.now(), this.now());
+    return { clock: this.#clock(shopId) };
+  }
+
+  async getClock(auth) {
+    this.#auth(auth);
+    const devices = this.sql.activeDevices.all(auth.shopId);
+    const avg = this.sql.avgSize.get(auth.shopId).avg;
+    return {
+      clock: this.#clock(auth.shopId),
+      stableClock: vc.meet(devices.map((d) => JSON.parse(d.known_clock))),
+      avgOpBytes: avg ?? null,
+    };
+  }
+
+  async push(auth, ops, { bytesIn = 0 } = {}) {
+    this.#auth(auth);
+    if (!Array.isArray(ops)) throw new RelayError(400, 'ops must be an array');
+    return transaction(this.db, () => {
+      const clock = this.#clock(auth.shopId);
+      const result = acceptBatch(
+        ops,
+        (d) => vc.get(clock, d),
+        (op) => {
+          this.sql.insertOp.run(
+            auth.shopId, op.deviceId, op.seq, op.type, JSON.stringify(op.payload), JSON.stringify(op.clock),
+            op.deviceTime, op.v, encodedSize(op), this.now(),
+          );
+        },
+      );
+      this.sql.log.run(auth.shopId, auth.deviceId, 'push', result.accepted, 0, bytesIn, 0, this.now());
+      return { ...result, clock: this.#clock(auth.shopId) };
+    });
+  }
+
+  async pull(auth, clock) {
+    this.#auth(auth);
+    if (clock === null || typeof clock !== 'object') throw new RelayError(400, 'clock must be an object');
+    const known = JSON.parse(this.sql.device.get(auth.shopId, auth.deviceId).known_clock);
+    this.sql.setKnownClock.run(JSON.stringify(vc.merge(known, clock)), auth.shopId, auth.deviceId);
+    const serverClock = this.#clock(auth.shopId);
+    const ops = [];
+    for (const deviceId of Object.keys(serverClock).sort()) {
+      for (const row of this.sql.opsAfter.all(auth.shopId, deviceId, vc.get(clock, deviceId))) ops.push(rowToOp(row));
+    }
+    this.sql.log.run(auth.shopId, auth.deviceId, 'pull', 0, ops.length, 0, ops.length ? encodedSize(ops) : 0, this.now());
+    return { ops, clock: serverClock };
+  }
+
+  async listDevices(auth) {
+    const shop = this.#auth(auth);
+    return this.sql.activeDevices.all(auth.shopId).map((d) => ({
+      deviceId: d.device_id,
+      label: d.label,
+      joinedAt: d.joined_at,
+      lastSeenAt: d.last_seen_at,
+      owner: d.device_id === shop.owner_device_id,
+    }));
+  }
+
+  async removeDevice(auth, deviceId) {
+    const shop = this.#auth(auth);
+    if (auth.deviceId !== shop.owner_device_id) throw new RelayError(403, 'only the owner device can remove devices');
+    if (deviceId === shop.owner_device_id) throw new RelayError(400, 'the owner device cannot be removed');
+    if (!this.sql.device.get(auth.shopId, deviceId)) throw new RelayError(404, 'no such device');
+    this.sql.removeDevice.run(auth.shopId, deviceId);
+    return { removed: deviceId };
+  }
+}

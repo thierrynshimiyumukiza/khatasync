@@ -1,0 +1,96 @@
+// HTTP API of the synchronization server (SRS Table 6.2). All routes live under /api so the
+// built client can be served from the same origin (a service worker needs a secure origin, NFR07).
+
+import express from 'express';
+import { existsSync } from 'node:fs';
+import { RelayError } from '@khatasync/core';
+
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+function authFrom(req) {
+  return {
+    shopId: req.get('x-shop-id'),
+    shopCode: req.get('x-shop-code'),
+    deviceId: req.get('x-device-id'),
+  };
+}
+
+function requireId(value, name) {
+  if (typeof value !== 'string' || !ID.test(value)) throw new RelayError(400, `${name} is missing or invalid`);
+}
+
+function cleanLabel(label) {
+  if (label === undefined) return 'Device';
+  if (typeof label !== 'string' || label.trim() === '' || label.length > 40) throw new RelayError(400, 'label must be 1-40 characters');
+  return label.trim();
+}
+
+/**
+ * @param {object} relay a SqliteRelay (or MemoryRelay)
+ * @param {object} [opts]
+ * @param {string} [opts.staticDir] built client to serve at /
+ */
+export function createApp(relay, { staticDir } = {}) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '5mb' }));
+
+  const handle = (fn) => async (req, res, next) => {
+    try {
+      res.json(await fn(req));
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  app.get('/api/health', (_req, res) => res.json({ ok: true }));
+
+  // FR01
+  app.post('/api/shop', handle(async (req) => {
+    requireId(req.body?.deviceId, 'deviceId');
+    return relay.createShop({ deviceId: req.body.deviceId, label: cleanLabel(req.body.label) });
+  }));
+
+  // FR03
+  app.post('/api/shop/join', handle(async (req) => {
+    const { shopId, shopCode, deviceId, label } = req.body ?? {};
+    requireId(shopId, 'shopId');
+    requireId(deviceId, 'deviceId');
+    if (typeof shopCode !== 'string') throw new RelayError(400, 'shopCode is missing');
+    return relay.joinShop({ shopId, shopCode, deviceId, label: cleanLabel(label) });
+  }));
+
+  // FR43
+  app.get('/api/sync/clock', handle(async (req) => relay.getClock(authFrom(req))));
+
+  // FR44, FR46
+  app.post('/api/sync/push', handle(async (req) =>
+    relay.push(authFrom(req), req.body?.ops, { bytesIn: Number(req.get('content-length') ?? 0) }),
+  ));
+
+  // FR45
+  app.post('/api/sync/pull', handle(async (req) => relay.pull(authFrom(req), req.body?.clock)));
+
+  // FR04, FR05
+  app.get('/api/devices', handle(async (req) => relay.listDevices(authFrom(req))));
+  app.delete('/api/devices/:deviceId', handle(async (req) => {
+    requireId(req.params.deviceId, 'deviceId');
+    return relay.removeDevice(authFrom(req), req.params.deviceId);
+  }));
+
+  app.use('/api', (_req, res) => res.status(404).json({ error: 'not found' }));
+
+  if (staticDir && existsSync(staticDir)) {
+    app.use(express.static(staticDir, { index: 'index.html' }));
+  }
+
+  app.use((error, _req, res, _next) => {
+    if (error instanceof RelayError) return res.status(error.status).json({ error: error.message });
+    if (error?.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid JSON' });
+    if (error?.type === 'entity.too.large') return res.status(413).json({ error: 'request too large' });
+    console.error(error);
+    return res.status(500).json({ error: 'internal error' });
+  });
+
+  return app;
+}
