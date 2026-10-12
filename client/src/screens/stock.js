@@ -1,6 +1,6 @@
 // Stock: record arrivals and losses; negative stock is highlighted.
 import { listProducts, OP, LOSS_REASONS } from '@khatasync/core';
-import { esc, toast } from '../ui.js';
+import { esc, toast, productBadge } from '../ui.js';
 import { oversoldBanner } from './home.js';
 
 const view = { productId: null, kind: null };
@@ -38,10 +38,11 @@ export function mount(root, ctx) {
       <div class="card">
         ${
           products.length === 0
-            ? '<p class="muted">No products yet.</p>'
+            ? '<div class="empty"><div class="empty-title">No products yet</div>Add products first, then record stock arriving or lost here.</div>'
             : `<ul class="list">${products
                 .map(
                   (p) => `<li>
+                    ${productBadge(p.name, p.productId)}
                     <div class="grow"><div class="name">${esc(p.name)}</div>
                       <div class="${p.qty < 0 ? 'negative' : 'muted'} small">${p.qty} ${esc(p.unit)}${p.qty < 0 ? ' · oversold' : ''}</div></div>
                     <button type="button" class="secondary" data-receipt="${esc(p.productId)}" aria-label="Stock arrived for ${esc(p.name)}">+ In</button>

@@ -238,6 +238,7 @@ export class ShopStore {
     } catch {
       this.serverReachable = false;
     }
+    this.#emit();
     return this.serverReachable;
   }
 

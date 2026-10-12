@@ -1,5 +1,6 @@
 // Devices: how to add a phone, the phones in this shop, and removal by the owner.
 import { esc, timeAgo, confirmDialog, toast, friendlyError } from '../ui.js';
+import { joinLink, qrSvg } from '../qr.js';
 
 export function render(ctx) {
   const d = ctx.store.device;
@@ -13,10 +14,14 @@ export function render(ctx) {
       d.isOwner
         ? `<div class="card">
             <h2 style="margin-top:0">Add another phone</h2>
-            <p class="small muted">On the new phone, open KhataSync, choose <b>Join a shop</b> and enter:</p>
-            <label>Shop ID</label><div class="mono card" style="margin:0">${esc(d.shopId)}</div>
-            <label>Shop code</label><div class="mono card" style="margin:0;font-size:22px;letter-spacing:4px">${esc(d.shopCode)}</div>
-            <p class="small muted">Keep the shop code private: anyone with it can add a phone to this shop.</p>
+            <p class="small muted">On the new phone, scan this code with the camera. KhataSync opens with everything filled in.</p>
+            <div class="qr-box" role="img" aria-label="QR code to join this shop">${qrSvg(joinLink(d))}</div>
+            <p class="small muted center">Show it only to your own staff: anyone who scans it can add a phone to this shop.</p>
+            <details>
+              <summary class="small">Type it in instead</summary>
+              <label>Shop ID</label><div class="mono card" style="margin:0">${esc(d.shopId)}</div>
+              <label>Shop code</label><div class="mono card" style="margin:0;font-size:1.4rem;letter-spacing:4px">${esc(d.shopCode)}</div>
+            </details>
           </div>`
         : '<div class="card"><p class="small muted">To add another phone, ask the shop owner. The shop code is shown only on the owner\'s phone.</p></div>'
     }

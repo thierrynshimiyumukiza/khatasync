@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Offline-first Progressive Web App.",
   "dependencies": {
-    "@khatasync/core": "*"
+    "@khatasync/core": "*",
+    "uqr": "^0.1.3"
   }
 }

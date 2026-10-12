@@ -1,25 +1,38 @@
 // First launch: create a shop on the owner phone, or join one from a staff phone.
-import { esc, busy, toast } from '../ui.js';
+// Joining is easiest by scanning the QR code shown on the owner's phone.
+import { esc, busy, toast, icon } from '../ui.js';
+import { canScan, startScanner, parseJoinLink } from '../qr.js';
+
+let scanner = null;
 
 export function render(ctx) {
   const join = ctx.params.get('mode') === 'join';
   const presetShop = ctx.params.get('shop') ?? '';
+  const presetCode = ctx.params.get('code') ?? '';
+  const fromQr = Boolean(presetShop && presetCode);
   return `
     <img class="logo" src="/icons/icon-192.png" alt="" />
     <h1 class="center">Welcome to KhataSync</h1>
     <p class="center muted">Record sales and stock on this phone, even without internet. Every phone in the shop stays in step.</p>
-    <div class="mode-switch" style="margin:18px 0">
+    <div class="mode-switch" style="margin:1.1rem 0">
       <button type="button" class="${join ? 'off' : 'on'}" data-mode="create">New shop</button>
       <button type="button" class="${join ? 'on' : 'off'}" data-mode="join">Join a shop</button>
     </div>
     <form class="card" id="setup-form" novalidate>
       ${
         join
-          ? `<p class="muted small">Ask the shop owner to open <b>More → Devices</b> on their phone. It shows the shop ID and shop code.</p>
-             <label for="shopId">Shop ID</label>
-             <input id="shopId" name="shopId" autocomplete="off" autocapitalize="off" spellcheck="false" required value="${esc(presetShop)}" />
-             <label for="shopCode">Shop code</label>
-             <input id="shopCode" name="shopCode" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" required />`
+          ? `${
+              fromQr
+                ? '<div class="banner ok" style="margin-bottom:.5rem"><strong>Shop found</strong>Give this phone a name and tap Join shop.</div>'
+                : `<p class="muted small">On the owner's phone, open <b>More → Devices</b>. Scan the QR code shown there, or type the shop ID and code.</p>
+                   ${canScan() ? `<button type="button" class="secondary block" data-scan>${icon('qr')} Scan QR code</button><div class="scanner" id="scanner" hidden></div>` : ''}`
+            }
+             <div ${fromQr ? 'hidden' : ''}>
+               <label for="shopId">Shop ID</label>
+               <input id="shopId" name="shopId" autocomplete="off" autocapitalize="off" spellcheck="false" required value="${esc(presetShop)}" />
+               <label for="shopCode">Shop code</label>
+               <input id="shopCode" name="shopCode" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" required value="${esc(presetCode)}" />
+             </div>`
           : '<p class="muted small">Use this on the owner\'s phone. You can add staff phones afterwards.</p>'
       }
       <label for="label">Name for this phone</label>
@@ -34,6 +47,42 @@ export function mount(root, ctx) {
   root.querySelectorAll('[data-mode]').forEach((b) =>
     b.addEventListener('click', () => ctx.navigate(`#/setup?mode=${b.dataset.mode}`)),
   );
+
+  root.querySelector('[data-scan]')?.addEventListener('click', async (e) => {
+    const box = root.querySelector('#scanner');
+    const button = e.currentTarget;
+    if (scanner) {
+      scanner.stop();
+      scanner = null;
+      box.hidden = true;
+      button.innerHTML = `${icon('qr')} Scan QR code`;
+      return;
+    }
+    box.hidden = false;
+    button.textContent = 'Cancel scanning';
+    scanner = startScanner(box);
+    try {
+      const text = await scanner.result;
+      const found = parseJoinLink(text);
+      if (!found) {
+        toast('That QR code is not a KhataSync shop code.', { error: true });
+      } else if (found.origin !== location.origin) {
+        toast('That code is for a different KhataSync address.', { error: true });
+      } else {
+        root.querySelector('#shopId').value = found.shopId;
+        root.querySelector('#shopCode').value = found.shopCode;
+        toast('Shop found. Give this phone a name and tap Join shop.', { success: true });
+        root.querySelector('#label').focus();
+      }
+    } catch (error) {
+      if (error.message !== 'cancelled') toast('Could not open the camera. You can type the shop ID and code instead.', { error: true, ms: 4000 });
+    } finally {
+      scanner = null;
+      box.hidden = true;
+      button.innerHTML = `${icon('qr')} Scan QR code`;
+    }
+  });
+
   const form = root.querySelector('#setup-form');
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -47,13 +96,18 @@ export function mount(root, ctx) {
           return;
         }
         await ctx.store.joinShop(data.shopId.trim(), data.shopCode.trim(), label);
-        toast('Joined. Getting the shop data…');
-        ctx.navigate('#/sync');
+        toast('Joined. Getting the shop data…', { success: true });
+        ctx.navigate('#/sync', { replace: true }); // replace: the code does not stay in history
       } else {
         await ctx.store.createShop(label);
-        toast('Shop created');
+        toast('Shop created', { success: true });
         ctx.navigate('#/products?add=1');
       }
     });
   });
+}
+
+export function leave() {
+  scanner?.stop();
+  scanner = null;
 }

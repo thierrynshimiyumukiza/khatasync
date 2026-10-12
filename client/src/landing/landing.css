@@ -255,8 +255,14 @@ h3 { font-size: 18px; }
 
 .final { text-align: center; background: linear-gradient(160deg, var(--deep), var(--deep-2)); color: #eafff4; }
 .final h2 { margin: 0 auto 26px; }
-.foot { padding: 28px 0; font-size: 14px; color: var(--ink-soft); }
-.foot p { margin: 4px 0; }
+.foot { padding: 28px 0; font-size: 14px; color: var(--ink-soft); border-top: 1px solid var(--line); }
+.foot-row { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.brand-dark { color: var(--ink); }
+.foot-links { display: flex; gap: 18px; flex-wrap: wrap; }
+.foot-links a { text-decoration: none; font-weight: 600; }
+.foot-links a:hover { color: var(--green); }
+.copy { margin: 0 0 0 auto; }
+@media (max-width: 640px) { .copy { margin: 0; width: 100%; } }
 
 /* Scroll reveal */
 .reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }

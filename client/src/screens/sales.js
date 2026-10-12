@@ -1,6 +1,6 @@
 // Sales of a day with the phone that recorded each one, and reversal.
 import { salesBetween, OP } from '@khatasync/core';
-import { esc, taka, clockTime, dayRange, todayString, deviceName, confirmDialog, toast } from '../ui.js';
+import { esc, taka, clockTime, dayRange, todayString, deviceName, confirmDialog, toast, dayPicker, bindDayPicker } from '../ui.js';
 
 let selectedDay = null;
 
@@ -18,8 +18,7 @@ export function mount(root, ctx) {
     const day = salesBetween(ledger, ...dayRange(selectedDay));
     el.innerHTML = `
       <h1>Sales</h1>
-      <label for="sales-day">Day</label>
-      <input type="date" id="sales-day" value="${esc(selectedDay)}" max="${todayString()}" />
+      ${dayPicker('sales-day', selectedDay)}
       <div class="card" style="margin-top:12px">
         <div class="stat"><span class="muted">${day.count} sale${day.count === 1 ? '' : 's'}</span><span class="value">${taka(day.totalPaisa)}</span></div>
         ${day.sales.length > day.count ? `<div class="small muted">${day.sales.length - day.count} reversed sale(s) not counted</div>` : ''}
@@ -27,7 +26,7 @@ export function mount(root, ctx) {
       <div class="card">
         ${
           day.sales.length === 0
-            ? '<p class="muted">No sales on this day.</p>'
+            ? '<div class="empty">No sales on this day.</div>'
             : `<ul class="list">${[...day.sales]
                 .reverse()
                 .map(
@@ -46,11 +45,9 @@ export function mount(root, ctx) {
       </div>`;
   }
 
-  el.addEventListener('change', (e) => {
-    if (e.target.id === 'sales-day' && e.target.value) {
-      selectedDay = e.target.value;
-      draw();
-    }
+  bindDayPicker(el, () => selectedDay, (d) => {
+    selectedDay = d;
+    draw();
   });
 
   el.addEventListener('click', async (e) => {

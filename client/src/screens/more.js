@@ -5,7 +5,8 @@ export function render(ctx) {
     ['#/sales', 'Sales', 'Sales by day, reverse a sale'],
     ['#/reports', 'Reports', 'Daily summary, stock report, export'],
     ['#/usage', 'Data usage', 'Mobile data used by syncing'],
-    ['#/devices', 'Devices', 'Add or remove phones'],
+    ['#/devices', 'Devices', 'Add phones by QR code, remove phones'],
+    ['#/settings', 'Settings', 'Dark mode and text size'],
   ];
   return `
     <h1>More</h1>

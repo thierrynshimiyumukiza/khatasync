@@ -1,6 +1,6 @@
 // Reports: daily summary, stock report and export.
-import { salesBetween, listProducts, formatTaka } from '@khatasync/core';
-import { esc, taka, dayRange, todayString, confirmDialog, toast } from '../ui.js';
+import { salesBetween, listProducts } from '@khatasync/core';
+import { esc, taka, dayRange, todayString, confirmDialog, toast, dayPicker, bindDayPicker } from '../ui.js';
 
 let day = null;
 
@@ -40,7 +40,7 @@ export function mount(root, ctx) {
     el.innerHTML = `
       <h1>Reports</h1>
       <h2>Daily summary</h2>
-      <input type="date" id="rep-day" value="${esc(day)}" max="${todayString()}" aria-label="Day" />
+      ${dayPicker('rep-day', day)}
       <div class="card" style="margin-top:10px">
         <div class="stat"><span class="muted">Total sales</span><span class="value">${taka(summary.totalPaisa)}</span></div>
         <div class="stat"><span class="muted">Number of sales</span><b>${summary.count}</b></div>
@@ -58,7 +58,7 @@ export function mount(root, ctx) {
             ? `<table><thead><tr><th>Product</th><th class="num">In stock</th><th class="num">Price</th></tr></thead><tbody>
                ${products
                  .filter((p) => p.active)
-                 .map((p) => `<tr><td>${esc(p.name)}</td><td class="num ${p.qty < 0 ? 'negative' : ''}">${p.qty} ${esc(p.unit)}</td><td class="num">${formatTaka(p.pricePaisa)}</td></tr>`)
+                 .map((p) => `<tr><td>${esc(p.name)}</td><td class="num ${p.qty < 0 ? 'negative' : ''}">${p.qty} ${esc(p.unit)}</td><td class="num">${taka(p.pricePaisa)}</td></tr>`)
                  .join('')}</tbody></table>`
             : '<p class="muted">No products yet.</p>'
         }
@@ -70,11 +70,9 @@ export function mount(root, ctx) {
       </div>`;
   }
 
-  el.addEventListener('change', (e) => {
-    if (e.target.id === 'rep-day' && e.target.value) {
-      day = e.target.value;
-      draw();
-    }
+  bindDayPicker(el, () => day, (d) => {
+    day = d;
+    draw();
   });
 
   el.addEventListener('click', async (e) => {

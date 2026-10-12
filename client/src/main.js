@@ -1,7 +1,8 @@
 // KhataSync app shell: status bar, bottom navigation, hash router.
 import './style.css';
 import { ShopStore } from './shopStore.js';
-import { esc, icon, timeAgo, toast } from './ui.js';
+import { esc, icon, timeAgo, toast, connectionState } from './ui.js';
+import { applyPrefs } from './prefs.js';
 import * as setup from './screens/setup.js';
 import * as home from './screens/home.js';
 import * as sell from './screens/sell.js';
@@ -15,8 +16,9 @@ import * as reports from './screens/reports.js';
 import * as more from './screens/more.js';
 import * as inspector from './screens/inspector.js';
 import * as lab from './screens/lab.js';
+import * as settings from './screens/settings.js';
 
-const SCREENS = { setup, home, sell, products, stock, sales, sync, usage, devices, reports, more, inspector, lab };
+const SCREENS = { setup, home, sell, products, stock, sales, sync, usage, devices, reports, more, inspector, lab, settings };
 const TABS = [
   ['home', 'Home', 'home'],
   ['sell', 'Sell', 'sell'],
@@ -24,7 +26,9 @@ const TABS = [
   ['sync', 'Sync', 'sync'],
   ['more', 'More', 'more'],
 ];
-const UNDER_MORE = new Set(['stock', 'sales', 'usage', 'devices', 'reports', 'inspector', 'lab']);
+const UNDER_MORE = new Set(['stock', 'sales', 'usage', 'devices', 'reports', 'inspector', 'lab', 'settings']);
+// Screens with no unsaved input, safe to redraw whenever the shop data or connection changes.
+const LIVE = new Set([home]);
 
 const app = document.getElementById('app');
 let store;
@@ -45,10 +49,10 @@ function navigate(hash, { replace = false } = {}) {
 
 function statusBar() {
   const unsynced = store.unsyncedCount;
-  const reachable = online && store.serverReachable !== false;
-  return `<div class="status ${reachable ? '' : 'offline'}" role="status" aria-live="polite">
+  const conn = connectionState(store, online);
+  return `<div class="status ${conn.key === 'online' ? '' : 'offline'}" role="status" aria-live="polite">
     <span class="dot" aria-hidden="true"></span>
-    <span class="grow">${online ? (store.serverReachable === false ? 'Server not reachable' : 'Online') : 'Offline'} · synced ${esc(timeAgo(store.lastSuccessfulSync))}</span>
+    <span class="grow">${esc(conn.label)} · synced ${esc(timeAgo(store.lastSuccessfulSync))}</span>
     ${store.syncing ? '<span class="pill">Syncing…</span>' : unsynced ? `<span class="pill">${unsynced} not synced</span>` : ''}
   </div>`;
 }
@@ -63,6 +67,14 @@ function tabs(active) {
 function updateChrome() {
   const bar = app.querySelector('.status');
   if (bar) bar.outerHTML = statusBar();
+  // Keep live screens in step with the status bar (for example after the first server check).
+  if (current && LIVE.has(current)) {
+    const main = app.querySelector('main');
+    const ctx = context(parseRoute().params);
+    main.innerHTML = current.render(ctx);
+    current.mount?.(main, ctx);
+    if (updateReady) showUpdateBanner();
+  }
 }
 
 function context(params) {
@@ -102,6 +114,8 @@ async function autoSync() {
 }
 
 async function start() {
+  applyPrefs();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyPrefs());
   try {
     store = await ShopStore.open({ baseUrl: '' });
   } catch (error) {

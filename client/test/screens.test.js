@@ -183,7 +183,7 @@ describe('Home, sync, usage, reports, inspector and lab screens', () => {
     await store.record(OP.PRODUCT_CREATE, { productId: 'p1', name: 'Rice', unit: 'pack', pricePaisa: 9000, openingQty: 1 });
     await store.record(OP.SALE_RECORD, { lines: [{ productId: 'p1', qty: 3, pricePaisa: 9000 }] });
     show(home);
-    expect(root.textContent).toContain('৳270.00');
+    expect(root.textContent).toContain('৳270');
     expect(root.textContent).toContain('Rice is short by 2');
     const day = salesBetween(store.replica.ledger, 0, Date.now() + 1);
     expect(day.count).toBe(1);
@@ -218,7 +218,7 @@ describe('Home, sync, usage, reports, inspector and lab screens', () => {
     await store.record(OP.PRODUCT_CREATE, { productId: 'p1', name: 'Pen', unit: 'pcs', pricePaisa: 1000, openingQty: 9 });
     await store.record(OP.SALE_RECORD, { lines: [{ productId: 'p1', qty: 2, pricePaisa: 1000 }] });
     show(reports);
-    expect(root.textContent).toContain('৳20.00');
+    expect(root.textContent).toContain('৳20');
     expect(root.textContent).toContain('7 pcs');
   });
 

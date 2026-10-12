@@ -1,6 +1,8 @@
 // Data usage and storage.
 import { usageTotals } from '@khatasync/core';
-import { esc, bytes, dateTime, seconds } from '../ui.js';
+import { bytes, dateTime, shortDuration } from '../ui.js';
+
+const entries = (n) => `${n} entr${n === 1 ? 'y' : 'ies'}`;
 
 export function render(ctx) {
   const { store } = ctx;
@@ -17,20 +19,24 @@ export function render(ctx) {
       <input type="checkbox" role="switch" id="auto-sync" ${store.settings.autoSync ? 'checked' : ''} aria-label="Sync automatically" />
     </div>
     <h2>Past syncs</h2>
-    <div class="card scroll-x">
+    <div class="card">
       ${
         rows.length === 0
-          ? '<p class="muted">No syncs yet.</p>'
-          : `<table><thead><tr><th>When</th><th class="num">Sent</th><th class="num">Received</th><th class="num">Data</th><th class="num">Time</th></tr></thead><tbody>
-            ${rows
+          ? '<div class="empty">No syncs yet.</div>'
+          : rows
               .map(
-                (h) => `<tr>
-                  <td>${dateTime(h.startedAt)}${h.result === 'ok' ? '' : ' <span class="tag warn">failed</span>'}</td>
-                  <td class="num">${h.opsSent}</td><td class="num">${h.opsReceived}</td>
-                  <td class="num">${bytes((h.bytesSent ?? 0) + (h.bytesReceived ?? 0))}</td>
-                  <td class="num">${esc(seconds(h.durationMs) ?? '')}</td></tr>`,
+                (h) => `<div class="usage-row">
+                  <div>
+                    <div class="name">${dateTime(h.startedAt)}${h.result === 'ok' ? '' : ' <span class="tag warn">failed</span>'}</div>
+                    <div class="small muted">Sent ${entries(h.opsSent)} · received ${entries(h.opsReceived)}</div>
+                  </div>
+                  <div class="right">
+                    <div><b>${bytes((h.bytesSent ?? 0) + (h.bytesReceived ?? 0))}</b></div>
+                    <div class="small muted">${shortDuration(h.durationMs)}</div>
+                  </div>
+                </div>`,
               )
-              .join('')}</tbody></table>`
+              .join('')
       }
     </div>
     <h2>Storage on this phone</h2>

@@ -1,6 +1,6 @@
 // Products: add, edit and deactivate. Every change is an operation in the log.
 import { listProducts, OP, parseTaka, randomId } from '@khatasync/core';
-import { esc, taka, toast, confirmDialog } from '../ui.js';
+import { esc, taka, toast, confirmDialog, productBadge, unitWord } from '../ui.js';
 
 const view = { editing: null, adding: false, showInactive: false };
 
@@ -57,12 +57,13 @@ export function mount(root, ctx) {
       <div class="card">
         ${
           products.length === 0
-            ? '<p class="muted">No products yet. Add the things you sell.</p>'
+            ? '<div class="empty"><div class="empty-title">No products yet</div>Tap <b>+ Add</b> to add the things you sell.</div>'
             : `<ul class="list">${products
                 .map(
                   (p) => `<li>
+                    ${productBadge(p.name, p.productId)}
                     <div class="grow"><div class="name">${esc(p.name)} ${p.active ? '' : '<span class="tag grey">not sold</span>'}</div>
-                      <div class="small muted">${taka(p.pricePaisa)} per ${esc(p.unit)}</div></div>
+                      <div class="small muted">${taka(p.pricePaisa)} per ${esc(unitWord(p.unit))}</div></div>
                     <div class="right ${p.qty < 0 ? 'negative' : ''}">${p.qty} ${esc(p.unit)}</div>
                     <button type="button" class="ghost" data-edit="${esc(p.productId)}">Edit</button>
                   </li>`,

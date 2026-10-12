@@ -1,8 +1,18 @@
 // Small UI helpers shared by the screens. Plain DOM, no framework.
 import { formatTaka, formatBytes } from '@khatasync/core';
 
-export const taka = formatTaka;
 export const bytes = formatBytes;
+
+/** Taka for display: "৳90" for whole taka, "৳90.50" otherwise. */
+export function taka(paisa) {
+  const text = formatTaka(paisa);
+  return paisa % 100 === 0 ? text.replace(/\.00$/, '') : text;
+}
+
+/** "piece" instead of the abbreviation "pcs" when a unit is read as a word. */
+export function unitWord(unit) {
+  return /^(pcs?|pieces?)$/i.test(String(unit).trim()) ? 'piece' : unit;
+}
 
 export function esc(value) {
   return String(value ?? '')
@@ -44,6 +54,46 @@ export function todayString(now = Date.now()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+export function shiftDay(dateString, days) {
+  const [y, m, d] = dateString.split('-').map(Number);
+  return todayString(new Date(y, m - 1, d + days).getTime());
+}
+
+/** "Today", "Yesterday" or "Fri, 10 Oct 2026", always day before month. */
+export function dayLabel(dateString) {
+  if (dateString === todayString()) return 'Today';
+  if (dateString === shiftDay(todayString(), -1)) return 'Yesterday';
+  const [y, m, d] = dateString.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** A day picker: previous / next arrows and a calendar, shown as "Today" or "Fri, 10 Oct 2026". */
+export function dayPicker(id, dateString) {
+  const isToday = dateString === todayString();
+  return `
+    <div class="day-picker" data-day-picker="${esc(id)}">
+      <button type="button" class="icon-btn" data-day-step="-1" aria-label="Previous day">‹</button>
+      <label class="day-label">
+        <span>${esc(dayLabel(dateString))}</span>
+        <input type="date" id="${esc(id)}" value="${esc(dateString)}" max="${todayString()}" aria-label="Choose a day" />
+      </label>
+      <button type="button" class="icon-btn" data-day-step="1" aria-label="Next day" ${isToday ? 'disabled' : ''}>›</button>
+    </div>`;
+}
+
+/** Wire a dayPicker inside `root`; calls onChange(newDateString). */
+export function bindDayPicker(root, current, onChange) {
+  root.addEventListener('click', (e) => {
+    const step = e.target.closest('[data-day-step]')?.dataset.dayStep;
+    if (!step) return;
+    const next = shiftDay(current(), Number(step));
+    if (next <= todayString()) onChange(next);
+  });
+  root.addEventListener('change', (e) => {
+    if (e.target.closest('[data-day-picker]') && e.target.value) onChange(e.target.value);
+  });
+}
+
 export function seconds(ms) {
   if (ms === null || ms === undefined) return null;
   if (ms < 1000) return 'under 1 second';
@@ -51,20 +101,78 @@ export function seconds(ms) {
   return s < 60 ? `about ${s} second${s === 1 ? '' : 's'}` : `about ${Math.round(s / 60)} min`;
 }
 
-/** Human name for a device: this phone, a known label, or a short code. */
+/** Compact duration for tables: "<1 s", "4 s", "2 min". */
+export function shortDuration(ms) {
+  if (ms === null || ms === undefined) return '';
+  if (ms < 1000) return '<1 s';
+  const s = Math.round(ms / 1000);
+  return s < 60 ? `${s} s` : `${Math.round(s / 60)} min`;
+}
+
+/**
+ * One connection state for every screen, so the status bar and the cards never disagree.
+ * "online" means the phone has a network AND the server answered the last request.
+ */
+export function connectionState(store, online) {
+  if (!online) return { key: 'offline', label: 'Offline', detail: 'No internet on this phone. Sales are still saved here.' };
+  if (store.serverReachable === false) return { key: 'unreachable', label: 'Server not reachable', detail: 'The phone has internet but the shop server did not answer. Sales are still saved here.' };
+  return { key: 'online', label: 'Online', detail: 'Connected to the shop server.' };
+}
+
+/** Name for a device: this phone, a known label, or a short code. */
 export function deviceName(store, deviceId) {
   if (deviceId === store.device.deviceId) return 'This phone';
   return store.deviceLabels?.[deviceId] ?? `Phone ${deviceId.slice(0, 4)}`;
 }
 
-export function toast(message, { error = false, ms = 2600 } = {}) {
+/** A coloured badge with a product's initials, so products are recognisable at a glance. */
+export function productBadge(name, productId) {
+  // Ignore sizes and numbers ("1kg", "400g", "30") so "Beans 1kg" becomes "BE", not "B1".
+  const words = String(name).trim().split(/\s+/).filter((w) => /^\p{L}/u.test(w));
+  const base = words.length ? words : [String(name).trim()];
+  const initials = (base.length > 1 ? base[0][0] + base[1][0] : base[0].slice(0, 2)).toUpperCase();
+  let h = 0;
+  for (const c of String(productId)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `<span class="badge" style="--hue:${h % 360}" aria-hidden="true">${esc(initials)}</span>`;
+}
+
+/** A short vibration where the phone supports it. */
+export function haptic(pattern = 25) {
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    // not supported: ignore
+  }
+}
+
+/**
+ * Show a short message. `action` adds a button such as Undo: { label, onClick }.
+ * `success` shows a tick.
+ */
+export function toast(message, { error = false, success = false, ms = 2600, action = null } = {}) {
   document.querySelector('.toast')?.remove();
   const el = document.createElement('div');
-  el.className = `toast${error ? ' error' : ''}`;
+  el.className = `toast${error ? ' error' : ''}${success ? ' success' : ''}`;
   el.setAttribute('role', 'status');
-  el.textContent = message;
+  const text = document.createElement('span');
+  text.textContent = message;
+  if (success) el.insertAdjacentHTML('afterbegin', '<span class="tick" aria-hidden="true">✓</span>');
+  el.append(text);
+  let timer;
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toast-action';
+    b.textContent = action.label;
+    b.addEventListener('click', () => {
+      clearTimeout(timer);
+      el.remove();
+      action.onClick();
+    });
+    el.append(b);
+  }
   document.body.append(el);
-  setTimeout(() => el.remove(), ms);
+  timer = setTimeout(() => el.remove(), ms);
 }
 
 /** Confirmation that says what will happen. Resolves true or false. */
@@ -159,6 +267,8 @@ const ICONS = {
   products: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',
   sync: '<path d="M4 12a8 8 0 0 1 13.7-5.7L20 8"/><path d="M20 4v4h-4"/><path d="M20 12a8 8 0 0 1-13.7 5.7L4 16"/><path d="M4 20v-4h4"/>',
   more: '<circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>',
 };
 
 export function icon(name) {
