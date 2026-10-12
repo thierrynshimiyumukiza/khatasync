@@ -233,7 +233,7 @@ export class ShopStore {
   /** Ask the server if it is reachable (a few bytes). Never throws. */
   async checkServer() {
     try {
-      const res = await fetch(`${this.baseUrl}/api/health`, { cache: 'no-store' });
+      const res = await fetch(`${this.baseUrl}/api/health`, { cache: 'no-store', headers: { 'ngrok-skip-browser-warning': '1' } });
       this.serverReachable = res.ok;
     } catch {
       this.serverReachable = false;

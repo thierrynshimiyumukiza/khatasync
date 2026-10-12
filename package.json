@@ -19,7 +19,8 @@
     "start": "node server/src/index.js",
     "dev:client": "vite client",
     "icons": "node client/scripts/make-icons.mjs",
-    "tunnel": "cloudflared tunnel --url http://localhost:8787"
+    "tunnel": "ngrok http --url=unprudentially-puisne-anja.ngrok-free.dev 8787",
+    "tunnel:quick": "cloudflared tunnel --url http://localhost:8787"
   },
   "engines": {
     "node": ">=22.13"

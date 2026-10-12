@@ -12,7 +12,8 @@ export class HttpError extends Error {
 }
 
 async function call(baseUrl, path, { method = 'GET', body, auth } = {}) {
-  const headers = { accept: 'application/json' };
+  // The second header skips the warning page that free ngrok addresses show to browsers.
+  const headers = { accept: 'application/json', 'ngrok-skip-browser-warning': '1' };
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (auth) {
     headers['x-shop-id'] = auth.shopId;
