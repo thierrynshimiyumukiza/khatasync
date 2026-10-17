@@ -111,3 +111,15 @@ describe('First-run tour', () => {
     expect(tour.tourDone()).toBe(true);
   });
 });
+
+describe('Product photo pickers', () => {
+  it('offers the camera and the gallery; the gallery picker must not force the camera', async () => {
+    const products = await import('../src/screens/products.js');
+    show(products, 'add=1');
+    const camera = root.querySelector('#pf-photo-camera');
+    const gallery = root.querySelector('#pf-photo-gallery');
+    expect(camera.getAttribute('capture')).toBe('environment');
+    expect(gallery.hasAttribute('capture')).toBe(false);
+    expect(gallery.getAttribute('accept')).toBe('image/*');
+  });
+});

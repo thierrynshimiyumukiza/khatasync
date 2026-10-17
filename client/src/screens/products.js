@@ -17,8 +17,11 @@ function photoField(p) {
     <label>Photo <span class="muted small">(optional, stays on this phone)</span></label>
     <div class="photo-pick">
       ${src ? `<img class="badge photo big-badge" src="${src}" alt="Product photo" />` : `<span class="badge big-badge empty-photo">${icon('camera')}</span>`}
-      <label class="btn secondary file-btn">${icon('camera')} ${src ? 'Change photo' : 'Take photo'}
-        <input type="file" accept="image/*" capture="environment" id="pf-photo" hidden />
+      <label class="btn secondary file-btn">${icon('camera')} Take photo
+        <input type="file" accept="image/*" capture="environment" id="pf-photo-camera" hidden />
+      </label>
+      <label class="btn secondary file-btn">${icon('image')} Choose from gallery
+        <input type="file" accept="image/*" id="pf-photo-gallery" hidden />
       </label>
       ${src ? '<button type="button" class="ghost" data-remove-photo>Remove</button>' : ''}
     </div>`;
@@ -130,7 +133,8 @@ export function mount(root, ctx) {
 
   // Photo: shrink it; existing products save at once, new ones when they are added.
   el.addEventListener('change', async (e) => {
-    if (e.target.id !== 'pf-photo' || !e.target.files?.[0]) return;
+    // Two pickers: the camera (capture) and the gallery (no capture, so Android shows the photo library).
+    if (!e.target.id?.startsWith('pf-photo-') || !e.target.files?.[0]) return;
     try {
       const dataUrl = await shrinkImage(e.target.files[0]);
       if (view.editing) {
