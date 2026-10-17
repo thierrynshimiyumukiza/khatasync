@@ -72,12 +72,12 @@ export function dayPicker(id, dateString) {
   const isToday = dateString === todayString();
   return `
     <div class="day-picker" data-day-picker="${esc(id)}">
-      <button type="button" class="icon-btn" data-day-step="-1" aria-label="Previous day">‹</button>
+      <button type="button" class="icon-btn" data-day-step="-1" aria-label="Previous day">${icon('back')}</button>
       <label class="day-label">
         <span>${esc(dayLabel(dateString))}</span>
         <input type="date" id="${esc(id)}" value="${esc(dateString)}" max="${todayString()}" aria-label="Choose a day" />
       </label>
-      <button type="button" class="icon-btn" data-day-step="1" aria-label="Next day" ${isToday ? 'disabled' : ''}>›</button>
+      <button type="button" class="icon-btn" data-day-step="1" aria-label="Next day" ${isToday ? 'disabled' : ''}>${icon('forward')}</button>
     </div>`;
 }
 
@@ -269,8 +269,98 @@ const ICONS = {
   more: '<circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
   qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  back: '<path d="M15 6l-6 6 6 6"/>',
+  forward: '<path d="M9 6l6 6-6 6"/>',
+  alert: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17v.01"/>',
+  box: '<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>',
+  receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  backspace: '<path d="M21 5H9l-6 7 6 7h12z"/><path d="M12 9l6 6M18 9l-6 6"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  wifiOff: '<path d="M2 8.5a16 16 0 0 1 4.6-2.8M22 8.5a16 16 0 0 0-9.2-3.4M5 12.5a11 11 0 0 1 4-2.2M19 12.5a11 11 0 0 0-3-1.8M8.5 16a6 6 0 0 1 7 0M12 20v.01M3 3l18 18"/>',
 };
 
 export function icon(name) {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+}
+
+const reduceMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * Count numbers up to their value: <span data-countup="49000" data-format="taka">.
+ * A timer guarantees the final value even when animation frames are paused.
+ */
+export function animateCounters(root) {
+  for (const el of root.querySelectorAll('[data-countup]')) {
+    const target = Number(el.dataset.countup);
+    const fmt = el.dataset.format === 'taka' ? taka : (v) => String(v);
+    const final = fmt(target);
+    if (reduceMotion() || !Number.isFinite(target) || target === 0 || typeof requestAnimationFrame !== 'function') {
+      el.textContent = final;
+      continue;
+    }
+    const start = performance.now();
+    let done = false;
+    setTimeout(() => {
+      done = true;
+      el.textContent = final;
+    }, 800);
+    const step = (now) => {
+      if (done) return;
+      const k = Math.min(1, (now - start) / 650);
+      el.textContent = k < 1 ? fmt(Math.round(target * (1 - (1 - k) ** 3))) : final;
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+}
+
+/**
+ * Swipe a list row to the left to trigger an action, as a shortcut for its visible button.
+ * Rows need data-swipe="<id>" and data-swipe-label="Edit"; onSwipe(id) runs past the threshold.
+ */
+export function enableSwipe(root, onSwipe, { threshold = 90 } = {}) {
+  let row = null;
+  let startX = 0;
+  let startY = 0;
+  let dx = 0;
+  let horizontal = null;
+  root.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' || e.target.closest('button, a, input')) return;
+    row = e.target.closest('[data-swipe]');
+    if (!row) return;
+    startX = e.clientX;
+    startY = e.clientY;
+    dx = 0;
+    horizontal = null;
+  });
+  root.addEventListener('pointermove', (e) => {
+    if (!row) return;
+    const mx = e.clientX - startX;
+    const my = e.clientY - startY;
+    if (horizontal === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) horizontal = Math.abs(mx) > Math.abs(my);
+    if (!horizontal) return;
+    dx = Math.min(0, mx);
+    row.classList.add('swiping');
+    row.classList.toggle('swipe-ready', -dx >= threshold);
+    row.style.transform = `translateX(${Math.max(dx, -threshold * 1.4)}px)`;
+  });
+  const end = () => {
+    if (!row) return;
+    const r = row;
+    const fire = horizontal && -dx >= threshold;
+    r.style.transform = '';
+    r.classList.remove('swiping', 'swipe-ready');
+    row = null;
+    if (fire) {
+      haptic(15);
+      onSwipe(r.dataset.swipe);
+    }
+  };
+  root.addEventListener('pointerup', end);
+  root.addEventListener('pointercancel', end);
 }

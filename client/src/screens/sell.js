@@ -1,14 +1,18 @@
-// Record sale: tap products, set quantities on the keypad, confirm.
+// Record sale. Tap products to add them; a bottom sheet shows the total with a one-tap Confirm.
+// Open the sheet to change quantities (− / + / quick chips / keypad) or the price for this sale.
 // The sale is shown as recorded only after it is stored on the phone; it can be undone for a few seconds.
 import { listProducts, OP, parseTaka } from '@khatasync/core';
-import { esc, taka, toast, inputDialog, productBadge, haptic, icon, unitWord } from '../ui.js';
+import { esc, taka, toast, inputDialog, productBadge, haptic, icon, unitWord, clockTime } from '../ui.js';
+import { productPhoto } from '../photos.js';
+import { dayTotals } from '../stats.js';
 
-const state = { lines: [], active: -1, keypadFresh: true, query: '' };
+const state = { lines: [], active: -1, keypadFresh: true, query: '', open: false };
 
 function reset() {
   state.lines = [];
   state.active = -1;
   state.keypadFresh = true;
+  state.open = false;
 }
 
 /** How many times each product has been sold, so the most-sold appear first. */
@@ -22,7 +26,7 @@ function popularity(ledger) {
 }
 
 export function render() {
-  return '<div id="sell-root"></div>';
+  return '<div id="sell-root" class="sell-layout"></div>';
 }
 
 export function mount(root, ctx) {
@@ -31,24 +35,28 @@ export function mount(root, ctx) {
   const byId = () => Object.fromEntries(products().map((p) => [p.productId, p]));
   const lineTotal = (l) => l.qty * l.pricePaisa;
   const total = () => state.lines.reduce((a, l) => a + lineTotal(l), 0);
+  const items = () => state.lines.reduce((a, l) => a + l.qty, 0);
+  const canConfirm = () => total() > 0 && state.lines.every((l) => l.qty > 0);
 
   const showSearch = products().length > 6;
   el.innerHTML = `
-    <h1>Record sale</h1>
-    ${
-      showSearch
-        ? `<div class="search">${icon('search')}<input type="search" id="sell-search" placeholder="Search products" autocomplete="off" value="${esc(state.query)}" aria-label="Search products" /></div>`
-        : ''
-    }
-    <div id="sell-grid"></div>
-    <div id="sell-cart"></div>`;
+    <div class="sell-products">
+      <h1>Sell</h1>
+      ${
+        showSearch
+          ? `<div class="search">${icon('search')}<input type="search" id="sell-search" placeholder="Search products" autocomplete="off" value="${esc(state.query)}" aria-label="Search products" /></div>`
+          : ''
+      }
+      <div id="sell-grid"></div>
+    </div>
+    <aside class="sheet" id="sell-sheet" aria-label="This sale"></aside>`;
   const gridEl = el.querySelector('#sell-grid');
-  const cartEl = el.querySelector('#sell-cart');
+  const sheetEl = el.querySelector('#sell-sheet');
 
   function drawGrid() {
     const all = products();
     if (all.length === 0) {
-      gridEl.innerHTML = `<div class="card empty"><div class="empty-title">No products yet</div>Add the things you sell, then come back here.<div class="actions"><a class="btn" href="#/products?add=1">Add a product</a></div></div>`;
+      gridEl.innerHTML = `<div class="card empty"><div class="empty-icon">${icon('box')}</div><div class="empty-title">No products yet</div>Add the things you sell, then come back here.<div class="actions"><a class="btn" href="#/products?add=1">Add a product</a></div></div>`;
       return;
     }
     const pop = popularity(ctx.store.replica.ledger);
@@ -58,65 +66,94 @@ export function mount(root, ctx) {
       .sort((a, b) => (pop[b.productId] ?? 0) - (pop[a.productId] ?? 0) || a.name.localeCompare(b.name));
     gridEl.innerHTML = list.length
       ? `<div class="grid">${list
-          .map(
-            (p) => `<button type="button" class="product-btn ${state.lines.some((l) => l.productId === p.productId) ? 'selected' : ''}" data-add="${esc(p.productId)}">
-              ${productBadge(p.name, p.productId)}
+          .map((p) => {
+            const inCart = state.lines.find((l) => l.productId === p.productId);
+            return `<button type="button" class="product-btn ${inCart ? 'selected' : ''}" data-add="${esc(p.productId)}" aria-label="Add ${esc(p.name)}, ${taka(p.pricePaisa)}, ${p.qty} left">
+              ${productPhoto(p.productId) ? `<img class="badge photo" src="${productPhoto(p.productId)}" alt="" />` : productBadge(p.name, p.productId)}
               <span class="pb-text"><span class="pb-name">${esc(p.name)}</span>
               <span class="small">${taka(p.pricePaisa)} · ${p.qty < 0 ? `<span class="negative">${p.qty}</span>` : p.qty} left</span></span>
-            </button>`,
-          )
-          .join('')}</div>`
+              ${inCart ? `<span class="pb-count" aria-hidden="true">${inCart.qty}</span>` : ''}
+            </button>`;
+          })
+          .join('')}</div>
+         <p class="small muted center hint-hold">Tip: press and hold a product to see its details.</p>`
       : `<div class="card empty">No product matches "${esc(state.query)}".</div>`;
   }
 
-  function drawCart() {
+  function drawSheet() {
     const known = byId();
     state.lines = state.lines.filter((l) => known[l.productId]);
     if (state.active >= state.lines.length) state.active = state.lines.length - 1;
     const active = state.lines[state.active];
+    el.classList.toggle('has-cart', state.lines.length > 0);
     if (!state.lines.length) {
-      cartEl.innerHTML = products().length ? '<p class="muted center" style="margin-top:1rem">Tap a product to add it to the sale.</p>' : '';
+      sheetEl.className = 'sheet empty-sheet';
+      sheetEl.innerHTML = products().length ? `<div class="sheet-empty">${icon('sell')}<span>Tap a product to start a sale</span></div>` : '';
       return;
     }
-    cartEl.innerHTML = `
-      <h2>This sale</h2>
-      <div class="card">
-        ${state.lines
-          .map((l, i) => {
-            const p = known[l.productId];
-            const overridden = l.pricePaisa !== p.pricePaisa;
-            return `<div class="cart-line ${i === state.active ? 'active' : ''}" data-line="${i}">
-              ${productBadge(p.name, p.productId)}
-              <div class="grow"><div class="name">${esc(p.name)}</div>
-                <div class="small muted">${l.qty} × ${taka(l.pricePaisa)}${overridden ? ' <span class="tag warn">price changed</span>' : ''}</div></div>
-              <div class="right"><b>${taka(lineTotal(l))}</b></div>
-              <button type="button" class="ghost" data-remove="${i}" aria-label="Remove ${esc(p.name)}">✕</button>
-            </div>`;
-          })
-          .join('')}
+    sheetEl.className = `sheet ${state.open ? 'open' : ''}`;
+    sheetEl.innerHTML = `
+      <div class="sheet-peek">
+        <button type="button" class="sheet-toggle" data-sheet aria-expanded="${state.open}" aria-label="${state.open ? 'Hide' : 'Show'} sale details">
+          <span class="sheet-handle" aria-hidden="true"></span>
+          <span class="sheet-sum"><b>${taka(total())}</b><span class="small muted">${items()} item${items() === 1 ? '' : 's'} · ${state.open ? 'hide details' : 'change quantities'}</span></span>
+        </button>
+        <button type="button" class="sheet-confirm" data-confirm ${canConfirm() ? '' : 'disabled'}>Confirm</button>
       </div>
-      ${
-        active
-          ? `<div class="card">
-               <div class="row"><div class="grow muted">How many ${esc(unitWord(known[active.productId].unit))} of ${esc(known[active.productId].name)}?</div>
-                 <button type="button" class="ghost" data-price>Change price</button></div>
-               <div class="qty-display" aria-live="polite">${active.qty}</div>
-               <div class="keypad">
-                 ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-key="${n}">${n}</button>`).join('')}
-                 <button type="button" data-key="clear" aria-label="Clear">C</button><button type="button" data-key="0">0</button><button type="button" data-key="back" aria-label="Delete last digit">⌫</button>
-               </div>
-             </div>`
-          : ''
-      }
-      <div class="total-bar">
-        <div class="stat"><span>Total</span><span class="value">${taka(total())}</span></div>
-        <div class="actions"><button type="button" class="secondary" data-cancel>Clear</button><button type="button" data-confirm ${total() > 0 && state.lines.every((l) => l.qty > 0) ? '' : 'disabled'}>Confirm sale</button></div>
+      <div class="sheet-body">
+        <div class="cart">
+          ${state.lines
+            .map((l, i) => {
+              const p = known[l.productId];
+              const overridden = l.pricePaisa !== p.pricePaisa;
+              return `<div class="cart-line ${i === state.active ? 'active' : ''}" data-line="${i}">
+                <div class="grow"><div class="name">${esc(p.name)}</div>
+                  <div class="small muted">${taka(l.pricePaisa)} each${overridden ? ' <span class="tag warn">price changed</span>' : ''}</div></div>
+                <div class="stepper" role="group" aria-label="Quantity of ${esc(p.name)}">
+                  <button type="button" class="icon-btn" data-dec="${i}" aria-label="One less">${icon('minus')}</button>
+                  <span class="step-qty" aria-live="polite">${l.qty}</span>
+                  <button type="button" class="icon-btn" data-inc="${i}" aria-label="One more">${icon('plus')}</button>
+                </div>
+                <div class="right line-total"><b>${taka(lineTotal(l))}</b></div>
+                <button type="button" class="ghost icon-only" data-remove="${i}" aria-label="Remove ${esc(p.name)}">${icon('close')}</button>
+              </div>`;
+            })
+            .join('')}
+        </div>
+        ${
+          active
+            ? `<div class="qty-panel">
+                 <div class="row"><div class="grow muted small">Quantity of ${esc(known[active.productId].name)}</div>
+                   <button type="button" class="ghost" data-price>Change price</button></div>
+                 <div class="chips" role="group" aria-label="Quick quantity">${[1, 2, 5, 10].map((n) => `<button type="button" class="chip-btn ${active.qty === n ? 'on' : ''}" data-chip="${n}">${n}</button>`).join('')}</div>
+                 <div class="qty-display" aria-live="polite">${active.qty}</div>
+                 <div class="keypad">
+                   ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-key="${n}">${n}</button>`).join('')}
+                   <button type="button" data-key="clear" aria-label="Clear">C</button><button type="button" data-key="0">0</button><button type="button" data-key="back" aria-label="Delete last digit">${icon('backspace')}</button>
+                 </div>
+               </div>`
+            : ''
+        }
+        <div class="actions"><button type="button" class="secondary" data-cancel>Clear</button><button type="button" data-confirm ${canConfirm() ? '' : 'disabled'}>Confirm sale · ${taka(total())}</button></div>
       </div>`;
   }
 
   function draw() {
     drawGrid();
-    drawCart();
+    drawSheet();
+  }
+
+  function addProduct(id) {
+    const i = state.lines.findIndex((l) => l.productId === id);
+    if (i >= 0) {
+      state.lines[i].qty += 1;
+      state.active = i;
+    } else {
+      state.lines.push({ productId: id, qty: 1, pricePaisa: byId()[id].pricePaisa });
+      state.active = state.lines.length - 1;
+    }
+    state.keypadFresh = true;
+    haptic(8);
   }
 
   async function undo(op) {
@@ -130,6 +167,57 @@ export function mount(root, ctx) {
     draw();
   }
 
+  /** Details for a product, opened by pressing and holding it. */
+  function showDetails(id) {
+    const ledger = ctx.store.replica.ledger;
+    const p = byId()[id];
+    if (!p) return;
+    const today = dayTotals(ledger);
+    const last = Object.values(ledger.sales)
+      .filter((s) => !s.reversedBy && s.lines.some((l) => l.productId === id))
+      .sort((a, b) => b.deviceTime - a.deviceTime)[0];
+    const overlay = document.createElement('div');
+    overlay.className = 'overlay';
+    overlay.innerHTML = `
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="pd-title">
+        <div class="row">${productPhoto(id) ? `<img class="badge photo big-badge" src="${productPhoto(id)}" alt="" />` : productBadge(p.name, id)}<h2 id="pd-title" class="grow" style="margin:0">${esc(p.name)}</h2></div>
+        <div class="kv"><span>Price</span><b>${taka(p.pricePaisa)} per ${esc(unitWord(p.unit))}</b></div>
+        <div class="kv"><span>In stock</span><b class="${p.qty < 0 ? 'negative' : ''}">${p.qty}</b></div>
+        <div class="kv"><span>Sold today</span><b>${today.qtyByProduct[id] ?? 0}</b></div>
+        <div class="kv"><span>Last sold</span><b>${last ? clockTime(last.deviceTime) : 'not yet'}</b></div>
+        <div class="actions"><button type="button" class="secondary" data-act="close">Close</button><button type="button" data-act="add">Add to sale</button></div>
+      </div>`;
+    overlay.addEventListener('click', (e) => {
+      const act = e.target.closest('[data-act]')?.dataset.act;
+      if (e.target === overlay || act === 'close') overlay.remove();
+      if (act === 'add') {
+        overlay.remove();
+        addProduct(id);
+        draw();
+      }
+    });
+    document.body.append(overlay);
+    overlay.querySelector('[data-act="add"]').focus();
+  }
+
+  // Press and hold a product for details; a normal tap adds it.
+  let holdTimer = null;
+  let held = false;
+  el.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('[data-add]');
+    if (!b) return;
+    held = false;
+    holdTimer = setTimeout(() => {
+      held = true;
+      haptic(20);
+      showDetails(b.dataset.add);
+    }, 550);
+  });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel', 'scroll']) el.addEventListener(ev, () => clearTimeout(holdTimer), true);
+  el.addEventListener('contextmenu', (e) => {
+    if (e.target.closest('[data-add]')) e.preventDefault(); // long-press menu on Android
+  });
+
   el.addEventListener('input', (e) => {
     if (e.target.id !== 'sell-search') return;
     state.query = e.target.value;
@@ -141,21 +229,36 @@ export function mount(root, ctx) {
     if (row && !e.target.closest('button')) {
       state.active = Number(row.dataset.line);
       state.keypadFresh = true;
-      drawCart();
+      drawSheet();
       return;
     }
     const t = e.target.closest('button');
     if (!t) return;
     if (t.dataset.add) {
-      const id = t.dataset.add;
-      const i = state.lines.findIndex((l) => l.productId === id);
-      if (i >= 0) {
-        state.lines[i].qty += 1;
-        state.active = i;
-      } else {
-        state.lines.push({ productId: id, qty: 1, pricePaisa: byId()[id].pricePaisa });
+      if (held) {
+        held = false;
+        return;
+      }
+      addProduct(t.dataset.add);
+    }
+    if (t.hasAttribute('data-sheet')) state.open = !state.open;
+    if (t.dataset.inc !== undefined) {
+      state.active = Number(t.dataset.inc);
+      state.lines[state.active].qty += 1;
+      state.keypadFresh = true;
+    }
+    if (t.dataset.dec !== undefined) {
+      state.active = Number(t.dataset.dec);
+      const line = state.lines[state.active];
+      line.qty = Math.max(0, line.qty - 1);
+      if (line.qty === 0) {
+        state.lines.splice(state.active, 1);
         state.active = state.lines.length - 1;
       }
+      state.keypadFresh = true;
+    }
+    if (t.dataset.chip) {
+      state.lines[state.active].qty = Number(t.dataset.chip);
       state.keypadFresh = true;
     }
     if (t.dataset.remove !== undefined) {
@@ -189,7 +292,7 @@ export function mount(root, ctx) {
     }
     if (t.hasAttribute('data-cancel')) reset();
     if (t.hasAttribute('data-confirm')) {
-      t.disabled = true;
+      for (const b of el.querySelectorAll('[data-confirm]')) b.disabled = true;
       try {
         const op = await ctx.store.record(OP.SALE_RECORD, {
           lines: state.lines.map((l) => ({ productId: l.productId, qty: l.qty, pricePaisa: l.pricePaisa })),
@@ -210,4 +313,5 @@ export function mount(root, ctx) {
 /** Leaving the screen clears the search, so the next visit shows every product. The cart is kept. */
 export function leave() {
   state.query = '';
+  state.open = false;
 }

@@ -1,6 +1,8 @@
 // Reports: daily summary, stock report and export.
 import { salesBetween, listProducts } from '@khatasync/core';
-import { esc, taka, dayRange, todayString, confirmDialog, toast, dayPicker, bindDayPicker } from '../ui.js';
+import { esc, taka, dayRange, todayString, confirmDialog, toast, dayPicker, bindDayPicker, icon } from '../ui.js';
+import { lastDays, byHour, productRanking, slowMovers } from '../stats.js';
+import { barChart, rankBars } from '../charts.js';
 
 let day = null;
 
@@ -35,21 +37,54 @@ export function mount(root, ctx) {
     const ledger = ctx.store.replica.ledger;
     const products = listProducts(ledger, { includeInactive: true });
     const names = Object.fromEntries(products.map((p) => [p.productId, p.name]));
-    const summary = salesBetween(ledger, ...dayRange(day));
+    const [from, to] = dayRange(day);
+    const summary = salesBetween(ledger, from, to);
     const sold = Object.entries(summary.qtyByProduct).sort((a, b) => b[1] - a[1]);
+    const week = lastDays(ledger, 7, from + 12 * 3600_000);
+    const hours = byHour(ledger, from, to);
+    const best = productRanking(ledger, week[0].from, to).slice(0, 5);
+    const slow = slowMovers(ledger, 14, from + 12 * 3600_000).slice(0, 5);
+    const short = (paisa) => (paisa >= 100_000 ? `৳${Math.round(paisa / 100_000)}k` : taka(paisa));
     el.innerHTML = `
       <h1>Reports</h1>
-      <h2>Daily summary</h2>
       ${dayPicker('rep-day', day)}
-      <div class="card" style="margin-top:10px">
-        <div class="stat"><span class="muted">Total sales</span><span class="value">${taka(summary.totalPaisa)}</span></div>
-        <div class="stat"><span class="muted">Number of sales</span><b>${summary.count}</b></div>
-        ${
-          sold.length
-            ? `<table style="margin-top:8px"><thead><tr><th>Product</th><th class="num">Sold</th></tr></thead><tbody>
-               ${sold.map(([id, q]) => `<tr><td>${esc(names[id] ?? id)}</td><td class="num">${q}</td></tr>`).join('')}</tbody></table>`
-            : '<p class="muted small">No sales on this day.</p>'
-        }
+      <div class="report-grid">
+        <section class="card">
+          <h2 class="card-title">${icon('receipt')} Daily summary</h2>
+          <div class="stat"><span class="muted">Total sales</span><span class="value">${taka(summary.totalPaisa)}</span></div>
+          <div class="stat"><span class="muted">Number of sales</span><b>${summary.count}</b></div>
+          ${
+            sold.length
+              ? `<table style="margin-top:.5rem"><thead><tr><th>Product</th><th class="num">Sold</th></tr></thead><tbody>
+                 ${sold.map(([id, q]) => `<tr><td>${esc(names[id] ?? id)}</td><td class="num">${q}</td></tr>`).join('')}</tbody></table>`
+              : '<div class="empty small">No sales on this day.</div>'
+          }
+        </section>
+        <section class="card">
+          <h2 class="card-title">${icon('chart')} Last 7 days</h2>
+          ${barChart(
+            week.map((d) => ({ label: new Date(d.from).toLocaleDateString('en-GB', { weekday: 'narrow' }), value: d.totalPaisa, highlight: d.from === from })),
+            { format: short, label: 'Sales for each of the last 7 days' },
+          )}
+          <p class="small muted">The highlighted bar is the chosen day.</p>
+        </section>
+        <section class="card">
+          <h2 class="card-title">${icon('trend')} Busy hours</h2>
+          ${
+            summary.count
+              ? barChart(
+                  hours.slice(7, 23).map((v, i) => ({ label: (i + 7) % 3 === 0 ? String(i + 7) : '', value: v })),
+                  { format: short, label: 'Sales by hour of the day, 7 to 22' },
+                )
+              : '<div class="empty small">No sales on this day.</div>'
+          }
+          <p class="small muted">Sales by hour, 7 am to 10 pm.</p>
+        </section>
+        <section class="card">
+          <h2 class="card-title">${icon('sell')} Best sellers, 7 days</h2>
+          ${rankBars(best.map((r) => ({ name: r.name, value: r.qty, display: `${r.qty} sold` })), { empty: 'No sales in the last 7 days.' })}
+          ${slow.length ? `<p class="small muted" style="margin-top:.75rem">Not sold in 14 days: ${slow.map((p) => esc(p.name)).join(', ')}</p>` : ''}
+        </section>
       </div>
       <h2>Stock report</h2>
       <div class="card">

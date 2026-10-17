@@ -155,7 +155,7 @@ button:active, .btn:active { transform: translateY(1px); }
 button:disabled { opacity: .45; cursor: default; box-shadow: none; }
 button.secondary, .btn.secondary { background: var(--card-2); color: var(--text); box-shadow: none; border: 1px solid var(--line); }
 button.danger { background: var(--danger); box-shadow: none; color: #fff; }
-button.ghost { background: transparent; color: var(--brand); padding: .5rem .6rem; min-height: 2.5rem; box-shadow: none; }
+button.ghost { background: transparent; color: var(--brand); padding: .5rem .6rem; min-height: 2.75rem; box-shadow: none; } /* 44 px touch target */
 button.block, .btn.block { width: 100%; }
 button.big, .btn.big { min-height: 4rem; font-size: 1.2rem; border-radius: 16px; }
 .actions { display: flex; gap: .6rem; margin-top: .75rem; flex-wrap: wrap; }

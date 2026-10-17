@@ -60,8 +60,7 @@ describe('connection state', () => {
     expect(connectionState(store, true).label).toBe('Server not reachable');
     expect(connectionState(store, false).label).toBe('Offline');
     show(home);
-    expect(root.textContent).toContain('Server not reachable');
-    expect(root.textContent).not.toMatch(/\bOnline\b/);
+    expect(root.textContent).not.toMatch(/\bOnline\b/); // only the status bar shows connection now
   });
 });
 

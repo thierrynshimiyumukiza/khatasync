@@ -1,6 +1,10 @@
-// Home: today's sales, connection state, oversell warnings and the main "Record sale" action.
-import { salesBetween, oversoldProducts } from '@khatasync/core';
-import { esc, taka, timeAgo, todayString, dayRange, connectionState } from '../ui.js';
+// Home dashboard: how today is going, what needs attention, and what just happened.
+import { oversoldProducts } from '@khatasync/core';
+import { esc, taka, clockTime, deviceName, productBadge, icon, animateCounters } from '../ui.js';
+import { dayTotals, percentChange, lastDays, lowStock, recentSales, productRanking, greeting, LOW_STOCK_AT } from '../stats.js';
+import { sparkline, rankBars } from '../charts.js';
+
+let seenSales = null; // sale keys already shown, so new arrivals can slide in
 
 /**
  * Warning for oversold products that are still on sale. Products no longer sold get a one-line
@@ -15,7 +19,7 @@ export function oversoldBanner(ledger) {
   if (selling.length) {
     html += `
       <div class="banner warn" role="alert">
-        <strong>Check stock: more was sold than recorded</strong>
+        <strong>${icon('alert')} Check stock: more was sold than recorded</strong>
         ${selling.map((p) => `${esc(p.name)} is short by ${p.oversoldBy}.`).join(' ')}
         Count the shelf and record a stock arrival or loss to correct it.
         <div class="actions"><a class="btn secondary" href="#/stock">Open stock</a></div>
@@ -27,41 +31,104 @@ export function oversoldBanner(ledger) {
   return html;
 }
 
-export function render(ctx) {
-  const { store } = ctx;
-  const [from, to] = dayRange(todayString());
-  const today = salesBetween(store.replica.ledger, from, to);
-  const unsynced = store.unsyncedCount;
-  const conn = connectionState(store, ctx.online);
-  return `
-    <h1>${esc(store.device.label || 'KhataSync')}</h1>
-    ${oversoldBanner(store.replica.ledger)}
-    <div class="card">
-      <div class="stat"><span class="muted">Sales today</span><span class="value">${taka(today.totalPaisa)}</span></div>
-      <div class="muted small">${
-        today.count
-          ? `${today.count} sale${today.count === 1 ? '' : 's'} from all phones that have synced`
-          : 'No sales yet today. Tap Record sale to start.'
-      }</div>
-    </div>
-    <a class="btn block big" href="#/sell">Record sale</a>
-    <div class="card" style="margin-top:.75rem">
-      <div class="row">
-        <div class="grow">
-          <div class="name">${esc(conn.label)}</div>
-          <div class="muted small">Last synced ${timeAgo(store.lastSuccessfulSync)}</div>
-        </div>
-        <span class="tag ${unsynced ? 'warn' : ''}">${unsynced} not synced</span>
-      </div>
-      <p class="small muted">${
-        unsynced
-          ? 'Other phones will see these entries after you sync.'
-          : conn.key === 'online'
-            ? 'Everything recorded here has reached the server.'
-            : 'Everything recorded here had reached the server at the last sync.'
-      }</p>
-      <a class="btn secondary block" href="#/sync">Sync</a>
-    </div>`;
+function changeChip(today, yesterday) {
+  const pct = percentChange(yesterday, today);
+  if (pct === null) return '<span class="chip neutral">Nothing yesterday to compare</span>';
+  if (pct === 0) return '<span class="chip neutral">Same as yesterday</span>';
+  const up = pct > 0;
+  return `<span class="chip ${up ? 'up' : 'down'}">${up ? '▲' : '▼'} ${Math.abs(pct)}% vs yesterday</span>`;
 }
 
-export function mount() {}
+export function render(ctx) {
+  const { store } = ctx;
+  const ledger = store.replica.ledger;
+  const hasProducts = Object.keys(ledger.products).length > 0;
+  const today = dayTotals(ledger, Date.now(), 0);
+  const yesterday = dayTotals(ledger, Date.now(), -1);
+  const week = lastDays(ledger, 7);
+  const low = lowStock(ledger);
+  const recent = recentSales(ledger, 5);
+  const top = productRanking(ledger, today.from, today.from + 86_400_000).slice(0, 4);
+  const names = Object.fromEntries(Object.values(ledger.products).map((p) => [p.productId, p.fields.name?.value ?? '?']));
+  const firstVisit = seenSales === null;
+  const fresh = new Set(firstVisit ? [] : recent.filter((s) => !seenSales.has(s.key)).map((s) => s.key));
+  seenSales = new Set(Object.keys(ledger.sales));
+
+  if (!hasProducts) {
+    return `
+      <p class="eyebrow">${greeting()}</p>
+      <h1>${esc(store.device.label || 'KhataSync')}</h1>
+      <div class="card empty hero-empty">
+        <div class="empty-icon">${icon('box')}</div>
+        <div class="empty-title">Add your first product</div>
+        Add the things you sell with their price and how many you have. Then tap Sell to record sales, even offline.
+        <div class="actions"><a class="btn" href="#/products?add=1">Add a product</a></div>
+      </div>`;
+  }
+
+  const attention = `${oversoldBanner(ledger)}${
+    low.length
+      ? `<a class="card attention" href="#/stock">
+           <span class="attention-icon">${icon('box')}</span>
+           <span class="grow"><span class="name">Running low</span>
+             <span class="small muted">${low.slice(0, 3).map((p) => `${esc(p.name)}: ${p.qty} left`).join(' · ')}${low.length > 3 ? ` · +${low.length - 3} more` : ''}</span></span>
+           ${icon('forward')}
+         </a>`
+      : ''
+  }`;
+
+  return `
+    <p class="eyebrow">${greeting()}</p>
+    <h1>${esc(store.device.label || 'KhataSync')}</h1>
+    <div class="dash">
+      <div class="dash-main">
+        <section class="card hero-card" aria-label="Sales today">
+          <div class="hero-top">
+            <div>
+              <div class="muted small">Sales today</div>
+              <div class="hero-value" data-countup="${today.totalPaisa}" data-format="taka">${taka(today.totalPaisa)}</div>
+              ${changeChip(today.totalPaisa, yesterday.totalPaisa)}
+            </div>
+            <div class="hero-spark">${sparkline(week.map((d) => d.totalPaisa), { label: 'Sales over the last 7 days' })}<div class="small muted">Last 7 days</div></div>
+          </div>
+        </section>
+        <div class="tiles">
+          <a class="tile" href="#/sales"><span class="tile-value" data-countup="${today.count}">${today.count}</span><span class="tile-label">Sales</span></a>
+          <a class="tile" href="#/reports"><span class="tile-value" data-countup="${today.items}">${today.items}</span><span class="tile-label">Items sold</span></a>
+          <a class="tile ${low.length ? 'tile-warn' : ''}" href="#/stock"><span class="tile-value">${low.length}</span><span class="tile-label">Low stock</span></a>
+        </div>
+        ${attention ? `<h2>Needs attention</h2>${attention}` : ''}
+      </div>
+      <div class="dash-side">
+        <h2>Recent sales</h2>
+        <div class="card">
+          ${
+            recent.length
+              ? `<ul class="list">${recent
+                  .map((s) => {
+                    const first = s.lines[0];
+                    return `<li class="${fresh.has(s.key) ? 'slide-in' : ''}">
+                      ${productBadge(names[first.productId] ?? '?', first.productId)}
+                      <div class="grow"><div class="name">${s.lines.map((l) => `${l.qty} × ${esc(names[l.productId] ?? '?')}`).join(', ')}</div>
+                        <div class="small muted">${clockTime(s.deviceTime)} · ${esc(deviceName(store, s.deviceId))}${s.reversedBy ? ' · <span class="tag grey">reversed</span>' : ''}</div></div>
+                      <div class="right">${s.reversedBy ? `<s class="muted">${taka(s.totalPaisa)}</s>` : `<b>${taka(s.totalPaisa)}</b>`}</div>
+                    </li>`;
+                  })
+                  .join('')}</ul>
+                 <a class="see-all" href="#/sales">See all sales ${icon('forward')}</a>`
+              : '<div class="empty small">No sales yet. Tap <b>Sell</b> below to record one.</div>'
+          }
+        </div>
+        <h2>Top products today</h2>
+        <div class="card">${rankBars(
+          top.map((r) => ({ name: r.name, value: r.qty, display: `${r.qty} sold · ${taka(r.totalPaisa)}` })),
+          { empty: 'No sales today yet.' },
+        )}</div>
+      </div>
+    </div>
+    <p class="small muted center">Low stock means ${LOW_STOCK_AT} or fewer left.</p>`;
+}
+
+export function mount(root) {
+  animateCounters(root);
+}

@@ -1,6 +1,6 @@
 // Sales of a day with the phone that recorded each one, and reversal.
 import { salesBetween, OP } from '@khatasync/core';
-import { esc, taka, clockTime, dayRange, todayString, deviceName, confirmDialog, toast, dayPicker, bindDayPicker } from '../ui.js';
+import { esc, taka, clockTime, dayRange, todayString, deviceName, confirmDialog, toast, dayPicker, bindDayPicker, productBadge, enableSwipe } from '../ui.js';
 
 let selectedDay = null;
 
@@ -30,7 +30,8 @@ export function mount(root, ctx) {
             : `<ul class="list">${[...day.sales]
                 .reverse()
                 .map(
-                  (s) => `<li>
+                  (s) => `<li ${s.reversedBy ? '' : `data-swipe="${esc(s.key)}" data-swipe-label="Reverse"`}>
+                    ${productBadge(names[s.lines[0].productId] ?? '?', s.lines[0].productId)}
                     <div class="grow">
                       <div class="name">${s.lines.map((l) => `${l.qty} × ${esc(names[l.productId])}`).join(', ')}</div>
                       <div class="small muted">${clockTime(s.deviceTime)} · ${esc(deviceName(ctx.store, s.deviceId))}
@@ -50,10 +51,9 @@ export function mount(root, ctx) {
     draw();
   });
 
-  el.addEventListener('click', async (e) => {
-    const key = e.target.closest('[data-reverse]')?.dataset.reverse;
-    if (!key) return;
+  async function reverse(key) {
     const sale = ctx.store.replica.ledger.sales[key];
+    if (!sale || sale.reversedBy) return;
     const ok = await confirmDialog({
       title: 'Reverse this sale?',
       message: `The sale of ${taka(sale.totalPaisa)} will no longer count in totals and its items go back into stock. The original sale stays in the records, marked as reversed.`,
@@ -65,7 +65,14 @@ export function mount(root, ctx) {
     await ctx.store.record(OP.SALE_REVERSE, { sale: { deviceId, seq: Number(seq) } });
     toast('Sale reversed');
     draw();
+  }
+
+  el.addEventListener('click', (e) => {
+    const key = e.target.closest('[data-reverse]')?.dataset.reverse;
+    if (key) reverse(key);
   });
+  // Swipe a sale to the left to reverse it (still asks for confirmation).
+  enableSwipe(el, reverse);
 
   draw();
 }

@@ -64,7 +64,7 @@ beforeEach(async () => {
 describe('Products screen', () => {
   it('"+ Add" opens the form and saving adds the product', async () => {
     show(products);
-    button('+ Add').click();
+    button('Add').click();
     expect(root.querySelector('#product-form')).not.toBeNull();
     fill('#pf-name', 'Rice 1kg');
     fill('#pf-unit', 'pack');
