@@ -3,7 +3,7 @@
 // The relay stores and forwards operations; it never merges or reorders them.
 
 import * as vc from './vectorClock.js';
-import { validateOperation, opKey } from './operation.js';
+import { validateOperation, opKey, PHOTO_ID_PATTERN } from './operation.js';
 import { wireSize } from './wire.js';
 
 export class RelayError extends Error {
@@ -23,6 +23,21 @@ export function randomId(length = 20) {
 export function randomShopCode() {
   const bytes = crypto.getRandomValues(new Uint32Array(1));
   return String(bytes[0] % 1_000_000).padStart(6, '0');
+}
+
+/** Largest photo the server keeps, as a data URL. Phones send 192 px thumbnails of about 15 KB. */
+export const MAX_PHOTO_CHARS = 80_000;
+
+/**
+ * Check an uploaded photo. Photos live beside the operation log, never in it: an operation only
+ * carries the photo's identifier, and the image itself is stored once and never changes.
+ */
+export function checkPhoto(photoId, data) {
+  if (typeof photoId !== 'string' || !PHOTO_ID_PATTERN.test(photoId)) throw new RelayError(400, 'photo id is missing or invalid');
+  if (typeof data !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data)) {
+    throw new RelayError(400, 'photo must be a JPEG, PNG or WebP data URL');
+  }
+  if (data.length > MAX_PHOTO_CHARS) throw new RelayError(413, 'photo is too large');
 }
 
 /**
@@ -83,6 +98,7 @@ export class MemoryRelay {
       devices: new Map([[deviceId, { deviceId, label, joinedAt: this.now(), lastSeenAt: this.now(), knownClock: {}, removed: false }]]),
       ops: new Map(),
       clock: {},
+      photos: new Map(),
     });
     return { shopId, shopCode, clock: {} };
   }
@@ -129,6 +145,22 @@ export class MemoryRelay {
     return { ops: structuredClone(ops), clock: { ...shop.clock } };
   }
 
+  /** Store a photo once. A photo never changes, so a second upload of the same id is ignored. */
+  async putPhoto(auth, photoId, data) {
+    const { shop } = this.#auth(auth);
+    checkPhoto(photoId, data);
+    const stored = !shop.photos.has(photoId);
+    if (stored) shop.photos.set(photoId, data);
+    return { photoId, stored };
+  }
+
+  async getPhoto(auth, photoId) {
+    const { shop } = this.#auth(auth);
+    const data = shop.photos.get(photoId);
+    if (!data) throw new RelayError(404, 'no such photo');
+    return { photoId, data };
+  }
+
   async listDevices(auth) {
     const { shop } = this.#auth(auth);
     return [...shop.devices.values()]
@@ -166,5 +198,7 @@ export function memoryTransport(relay, auth) {
     getClock: () => relay.getClock(auth),
     push: (ops) => relay.push(auth, ops),
     pull: (clock) => relay.pull(auth, clock),
+    putPhoto: (photoId, data) => relay.putPhoto(auth, photoId, data),
+    getPhoto: (photoId) => relay.getPhoto(auth, photoId),
   };
 }

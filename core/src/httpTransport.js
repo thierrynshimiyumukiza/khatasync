@@ -44,6 +44,8 @@ export function httpTransport(baseUrl, auth) {
       const res = await call(baseUrl, '/api/sync/pull', { method: 'POST', body: { enc: 'w1', clock }, auth });
       return { ...res, ops: res.enc === 'w1' ? decodeOps(res.ops) : res.ops };
     },
+    putPhoto: (photoId, data) => call(baseUrl, `/api/photos/${encodeURIComponent(photoId)}`, { method: 'PUT', body: { data }, auth }),
+    getPhoto: (photoId) => call(baseUrl, `/api/photos/${encodeURIComponent(photoId)}`, { auth }),
     listDevices: () => call(baseUrl, '/api/devices', { auth }),
     removeDevice: (deviceId) => call(baseUrl, `/api/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE', auth }),
   };

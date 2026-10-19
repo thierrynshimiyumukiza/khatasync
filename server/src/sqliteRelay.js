@@ -1,7 +1,7 @@
 // The relay contract (core/src/relay.js) backed by SQLite. Stores and forwards operations;
 // never modifies, reorders or merges them.
 
-import { RelayError, acceptBatch, randomId, randomShopCode, vectorClock as vc, encodedSize, averageWireSize } from '@khatasync/core';
+import { RelayError, checkPhoto, acceptBatch, randomId, randomShopCode, vectorClock as vc, encodedSize, averageWireSize } from '@khatasync/core';
 import { transaction } from './db.js';
 
 const rowToOp = (r) => ({
@@ -34,6 +34,8 @@ export class SqliteRelay {
         (shop_id, device_id, seq, type, payload, clock, device_time, version, size, received_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
       opsAfter: q('SELECT * FROM operations WHERE shop_id = ? AND device_id = ? AND seq > ? ORDER BY seq'),
+      insertPhoto: q('INSERT OR IGNORE INTO photos (shop_id, photo_id, data, size, uploaded_by, created_at) VALUES (?, ?, ?, ?, ?, ?)'),
+      photo: q('SELECT data FROM photos WHERE shop_id = ? AND photo_id = ?'),
       log: q('INSERT INTO sync_log (shop_id, device_id, kind, ops_pushed, ops_pulled, bytes_in, bytes_out, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
     };
   }
@@ -115,6 +117,23 @@ export class SqliteRelay {
     }
     this.sql.log.run(auth.shopId, auth.deviceId, 'pull', 0, ops.length, 0, ops.length ? encodedSize(ops) : 0, this.now());
     return { ops, clock: serverClock };
+  }
+
+  /** Store a photo once. A photo never changes, so a second upload of the same id is ignored. */
+  async putPhoto(auth, photoId, data) {
+    this.#auth(auth);
+    checkPhoto(photoId, data);
+    const { changes } = this.sql.insertPhoto.run(auth.shopId, photoId, data, data.length, auth.deviceId, this.now());
+    this.sql.log.run(auth.shopId, auth.deviceId, 'photo-in', 0, 0, data.length, 0, this.now());
+    return { photoId, stored: changes > 0 };
+  }
+
+  async getPhoto(auth, photoId) {
+    this.#auth(auth);
+    const row = this.sql.photo.get(auth.shopId, photoId ?? '');
+    if (!row) throw new RelayError(404, 'no such photo');
+    this.sql.log.run(auth.shopId, auth.deviceId, 'photo-out', 0, 0, 0, row.data.length, this.now());
+    return { photoId, data: row.data };
   }
 
   async listDevices(auth) {

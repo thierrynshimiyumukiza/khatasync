@@ -1,5 +1,6 @@
 // First launch: create a shop on the owner phone, or join one from a staff phone.
 // Joining is easiest by scanning the QR code shown on the owner's phone.
+import { OP } from '@khatasync/core';
 import { esc, busy, toast, icon } from '../ui.js';
 import { canScan, startScanner, parseJoinLink } from '../qr.js';
 
@@ -33,7 +34,12 @@ export function render(ctx) {
                <label for="shopCode">Shop code</label>
                <input id="shopCode" name="shopCode" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" required value="${esc(presetCode)}" />
              </div>`
-          : '<p class="muted small">Use this on the owner\'s phone. You can add staff phones afterwards.</p>'
+          : `<p class="muted small">Use this on the owner's phone. You can add staff phones afterwards.</p>
+             <label for="shopName">Shop name</label>
+             <input id="shopName" name="shopName" maxlength="60" required placeholder="e.g. Rahim Store" />
+             <label for="ownerName">Your name</label>
+             <input id="ownerName" name="ownerName" maxlength="60" required placeholder="e.g. Abdul Rahim" />
+             <div class="hint">Shown on every phone in the shop. You can add a logo and your photo later in More → Shop profile.</div>`
       }
       <label for="label">Name for this phone</label>
       <input id="label" name="label" maxlength="40" required placeholder="${join ? 'e.g. Staff phone' : 'e.g. Owner phone'}" />
@@ -88,6 +94,9 @@ export function mount(root, ctx) {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(form));
     const label = data.label.trim();
+    if (data.shopName !== undefined && (!data.shopName.trim() || !data.ownerName.trim())) {
+      return toast('Enter the shop name and your name.', { error: true });
+    }
     if (!label) return toast('Please give this phone a name.', { error: true });
     busy(form.querySelector('button[type=submit]'), async () => {
       if (data.shopId !== undefined) {
@@ -100,7 +109,8 @@ export function mount(root, ctx) {
         ctx.navigate('#/sync', { replace: true }); // replace: the code does not stay in history
       } else {
         await ctx.store.createShop(label);
-        toast('Shop created', { success: true });
+        await ctx.store.record(OP.SHOP_UPDATE, { changes: { shopName: data.shopName.trim(), ownerName: data.ownerName.trim() } });
+        toast(`${data.shopName.trim()} created`, { success: true });
         ctx.navigate('#/products?add=1');
       }
     });

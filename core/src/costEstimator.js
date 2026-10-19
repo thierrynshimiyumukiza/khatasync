@@ -56,13 +56,18 @@ export function estimateCost({ toSend, receiveCount, history, sampleOps = [], se
   };
 }
 
+/** All bytes one synchronization used: operations plus any photos sent or received. */
+export function syncBytes(h) {
+  return (h.bytesSent ?? 0) + (h.bytesReceived ?? 0) + (h.photoBytesSent ?? 0) + (h.photoBytesReceived ?? 0);
+}
+
 /** Data used today and this month. */
 export function usageTotals(history, now = Date.now()) {
   const d = new Date(now);
   const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const monthStart = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
   const sumSince = (t) =>
-    history.filter((h) => h.startedAt >= t).reduce((a, h) => a + (h.bytesSent ?? 0) + (h.bytesReceived ?? 0), 0);
+    history.filter((h) => h.startedAt >= t).reduce((a, h) => a + syncBytes(h), 0);
   return { todayBytes: sumSince(dayStart), monthBytes: sumSince(monthStart) };
 }
 

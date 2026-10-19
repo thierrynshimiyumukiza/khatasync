@@ -7,7 +7,7 @@
 //    counters keyed by device: `inc` (opening stock, receipts), `dec` (sales, losses) and
 //    `ret` (quantities returned by reversals, keyed by the device of the reversed sale).
 //    quantity = sum(inc) - sum(dec) + sum(ret).
-//  - Editable product fields are registers holding (value, clock, deviceId). A causally later
+//  - Editable product fields and shop profile fields are registers holding (value, clock, deviceId). A causally later
 //    write wins; concurrent writes are ordered by device identifier.
 //
 // Every operation's effect is deterministic and commutes with the effect of any concurrent
@@ -21,7 +21,7 @@ import * as vc from './vectorClock.js';
 import { OP, opKey, refKey } from './operation.js';
 
 export function emptyLedger() {
-  return { products: {}, stock: {}, sales: {} };
+  return { products: {}, stock: {}, sales: {}, shop: { fields: {} } };
 }
 
 const sum = (counter) => Object.values(counter).reduce((a, b) => a + b, 0);
@@ -74,6 +74,7 @@ export function applyOperation(ledger, op) {
       setField(product, 'unit', p.unit, op);
       setField(product, 'pricePaisa', p.pricePaisa, op);
       setField(product, 'active', true, op);
+      if (p.photo) setField(product, 'photo', p.photo, op);
       if (p.openingQty > 0) {
         addTo(stockEntry(ledger, p.productId).inc, op.deviceId, p.openingQty);
         return [p.productId];
@@ -123,6 +124,11 @@ export function applyOperation(ledger, op) {
       for (const line of sale.lines) addTo(stockEntry(ledger, line.productId).ret, sale.deviceId, line.qty);
       return [...new Set(sale.lines.map((l) => l.productId))];
     }
+    case OP.SHOP_UPDATE: {
+      const shop = (ledger.shop ??= { fields: {} }); // ledgers saved before profiles existed have none
+      for (const [field, value] of Object.entries(p.changes)) setField(shop, field, value, op);
+      return [];
+    }
     default:
       throw new Error(`Unknown operation type ${op.type}`);
   }
@@ -152,6 +158,21 @@ export function listProducts(ledger, { includeInactive = false } = {}) {
     })
     .filter((p) => includeInactive || p.active)
     .sort((a, b) => a.name.localeCompare(b.name) || a.productId.localeCompare(b.productId));
+}
+
+/** The shop profile: shop name, owner, contact details, logo and owner photo. */
+export function shopProfile(ledger) {
+  return ledger.shop ? fieldValues(ledger.shop) : {};
+}
+
+/** Identifiers of every photo the ledger refers to (product photos, logo, owner photo). */
+export function photoRefs(ledger) {
+  const refs = new Set();
+  for (const product of Object.values(ledger.products)) if (product.fields.photo?.value) refs.add(product.fields.photo.value);
+  const shop = shopProfile(ledger);
+  if (shop.logo) refs.add(shop.logo);
+  if (shop.ownerPhoto) refs.add(shop.ownerPhoto);
+  return refs;
 }
 
 /** Products whose derived stock is below zero. */

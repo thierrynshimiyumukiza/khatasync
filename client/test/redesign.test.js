@@ -8,6 +8,12 @@ import * as home from '../src/screens/home.js';
 import * as sell from '../src/screens/sell.js';
 import * as reports from '../src/screens/reports.js';
 import * as tour from '../src/screens/tour.js';
+import * as stockScreen from '../src/screens/stock.js';
+import * as salesScreen from '../src/screens/sales.js';
+import * as profile from '../src/screens/profile.js';
+import * as setup from '../src/screens/setup.js';
+import { storePhoto } from '../src/photos.js';
+import { shopProfile } from '@khatasync/core';
 
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 async function until(check, what) {
@@ -121,5 +127,67 @@ describe('Product photo pickers', () => {
     expect(camera.getAttribute('capture')).toBe('environment');
     expect(gallery.hasAttribute('capture')).toBe(false);
     expect(gallery.getAttribute('accept')).toBe('image/*');
+  });
+});
+
+describe('Photos on every screen', () => {
+  it('a product photo shows on home, stock, sales and sell, not just on products', async () => {
+    const photo = await storePhoto(store, 'data:image/jpeg;base64,/9j/4AAQ');
+    await store.record(OP.PRODUCT_CREATE, { ...rice, photo });
+    await store.record(OP.SALE_RECORD, { lines: [{ productId: 'rice', qty: 1, pricePaisa: 9000 }] });
+    for (const screen of [home, stockScreen, salesScreen, sell]) {
+      show(screen);
+      expect(root.querySelector('img.badge.photo')?.getAttribute('src'), screen === home ? 'home' : 'screen').toBe('data:image/jpeg;base64,/9j/4AAQ');
+    }
+  });
+});
+
+describe('Shop profile', () => {
+  it('the owner saves the shop and owner details; home greets the owner and shows the shop name', async () => {
+    store.device.isOwner = true;
+    show(home);
+    expect(root.textContent).toContain('Add your shop details');
+    show(profile);
+    root.querySelector('#sp-shop').value = 'Rahim Store';
+    root.querySelector('#sp-owner-name').value = 'Abdul Rahim';
+    root.querySelector('#sp-phone').value = '01712 345678';
+    root.querySelector('#profile-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await until(() => shopProfile(store.replica.ledger).shopName === 'Rahim Store', 'profile saved');
+    expect(shopProfile(store.replica.ledger)).toEqual({ shopName: 'Rahim Store', ownerName: 'Abdul Rahim', phone: '01712 345678' });
+    show(home);
+    expect(root.querySelector('.shop-head h1').textContent).toBe('Rahim Store');
+    expect(root.querySelector('.eyebrow').textContent).toMatch(/, Abdul$/);
+    expect(root.textContent).not.toContain('Add your shop details');
+  });
+
+  it('staff phones see the profile but cannot change it', async () => {
+    await store.record(OP.SHOP_UPDATE, { changes: { shopName: 'Rahim Store', ownerName: 'Abdul Rahim' } });
+    store.device.isOwner = false;
+    show(profile);
+    expect(root.querySelector('#profile-form')).toBeNull();
+    expect(root.textContent).toContain('Rahim Store');
+    expect(root.textContent).toContain('Only the owner');
+  });
+
+  it('a bad phone number is refused instead of saved', async () => {
+    store.device.isOwner = true;
+    show(profile);
+    root.querySelector('#sp-shop').value = 'Rahim Store';
+    root.querySelector('#sp-owner-name').value = 'Abdul';
+    root.querySelector('#sp-phone').value = 'call me';
+    root.querySelector('#profile-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await until(() => !root.querySelector('#sp-error').hidden, 'error');
+    expect(shopProfile(store.replica.ledger)).toEqual({});
+  });
+
+  it('creating a shop asks for the shop name and the owner name and records them', async () => {
+    store.createShop = async (label) => Object.assign(store.device, { label, shopId: 'shop1', shopCode: '123456', isOwner: true });
+    show(setup);
+    root.querySelector('#shopName').value = 'Rahim Store';
+    root.querySelector('#ownerName').value = 'Abdul Rahim';
+    root.querySelector('#label').value = 'Owner phone';
+    root.querySelector('#setup-form').dispatchEvent(new Event('submit', { cancelable: true }));
+    await until(() => shopProfile(store.replica.ledger).shopName, 'shop recorded');
+    expect(shopProfile(store.replica.ledger)).toEqual({ shopName: 'Rahim Store', ownerName: 'Abdul Rahim' });
   });
 });

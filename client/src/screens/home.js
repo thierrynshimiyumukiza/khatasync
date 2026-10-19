@@ -1,6 +1,6 @@
 // Home dashboard: how today is going, what needs attention, and what just happened.
-import { oversoldProducts } from '@khatasync/core';
-import { esc, taka, clockTime, deviceName, productBadge, icon, animateCounters } from '../ui.js';
+import { oversoldProducts, shopProfile } from '@khatasync/core';
+import { esc, taka, clockTime, deviceName, productBadge, icon, animateCounters, avatar } from '../ui.js';
 import { dayTotals, percentChange, lastDays, lowStock, recentSales, productRanking, greeting, LOW_STOCK_AT } from '../stats.js';
 import { sparkline, rankBars } from '../charts.js';
 
@@ -31,6 +31,28 @@ export function oversoldBanner(ledger) {
   return html;
 }
 
+/** Greeting, shop logo and name. The owner's phone greets the owner by first name. */
+function header(store) {
+  const shop = shopProfile(store.replica.ledger);
+  const first = store.device.isOwner && shop.ownerName ? `, ${esc(shop.ownerName.split(/\s+/)[0])}` : '';
+  const nudge =
+    store.device.isOwner && !shop.shopName
+      ? `<a class="card attention" href="#/profile">
+           <span class="attention-icon">${icon('store')}</span>
+           <span class="grow"><span class="name">Add your shop details</span>
+             <span class="small muted">Shop name, your name and a logo, shown on every phone.</span></span>
+           ${icon('forward')}
+         </a>`
+      : '';
+  return `
+    <p class="eyebrow">${greeting()}${first}</p>
+    <a class="shop-head" href="#/profile" aria-label="Shop profile">
+      ${shop.logo ? avatar(shop.logo, 'store', { square: true }) : ''}
+      <h1>${esc(shop.shopName || store.device.label || 'KhataSync')}</h1>
+    </a>
+    ${nudge}`;
+}
+
 function changeChip(today, yesterday) {
   const pct = percentChange(yesterday, today);
   if (pct === null) return '<span class="chip neutral">Nothing yesterday to compare</span>';
@@ -56,8 +78,7 @@ export function render(ctx) {
 
   if (!hasProducts) {
     return `
-      <p class="eyebrow">${greeting()}</p>
-      <h1>${esc(store.device.label || 'KhataSync')}</h1>
+      ${header(store)}
       <div class="card empty hero-empty">
         <div class="empty-icon">${icon('box')}</div>
         <div class="empty-title">Add your first product</div>
@@ -78,8 +99,7 @@ export function render(ctx) {
   }`;
 
   return `
-    <p class="eyebrow">${greeting()}</p>
-    <h1>${esc(store.device.label || 'KhataSync')}</h1>
+    ${header(store)}
     <div class="dash">
       <div class="dash-main">
         <section class="card hero-card" aria-label="Sales today">

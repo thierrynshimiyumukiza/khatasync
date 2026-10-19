@@ -2,7 +2,7 @@
 // Every write that must survive a power cut completes its transaction before the caller continues.
 
 export const DB_NAME = 'khatasync';
-export const DB_VERSION = 2; // 2: adds 'photos' (kept on this phone only, never synced)
+export const DB_VERSION = 3; // 2: adds 'photos'; 3: adds 'images' (photos shared with every phone)
 
 const STORES = {
   device: { keyPath: 'id' }, // single record: id = 'self'
@@ -15,7 +15,8 @@ const STORES = {
   pending: { keyPath: ['deviceId', 'seq'] },
   checkpoint: { keyPath: 'id' }, // single record: id = 'self'
   meta: { keyPath: 'id' }, // derived-state clock and settings
-  photos: { keyPath: 'productId' }, // optional product photos, local only
+  photos: { keyPath: 'productId' }, // version 2 photos (this phone only); moved to 'images' on start
+  images: { keyPath: 'id' }, // photos by identifier: { id, dataUrl, uploaded, savedAt }
 };
 
 export const STORE_NAMES = Object.keys(STORES);

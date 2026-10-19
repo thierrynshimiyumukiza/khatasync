@@ -8,17 +8,20 @@
 
 import {
   Replica, SyncEngine, OP, opKey, httpTransport, httpRegistration, randomId,
-  vectorClock as vc, fingerprint,
+  vectorClock as vc, fingerprint, shopProfile,
 } from '@khatasync/core';
 import { openDb, transact, getAll, get } from './idb.js';
+import { initPhotos, photoPlan, transferPhotos } from './photos.js';
 
 const SELF = 'self';
 
-/** Product, stock and sale keys touched by a set of operations. */
+/** Product, stock and sale keys touched by a set of operations, and whether the shop profile changed. */
 function touchedKeys(ops, ledger) {
   const products = new Set();
   const sales = new Set();
+  let shop = false;
   for (const op of ops) {
+    if (op.type === OP.SHOP_UPDATE) shop = true;
     const p = op.payload;
     if (p.productId) products.add(p.productId);
     if (op.type === OP.SALE_RECORD) {
@@ -31,7 +34,7 @@ function touchedKeys(ops, ledger) {
       for (const l of ledger.sales[key]?.lines ?? []) products.add(l.productId);
     }
   }
-  return { products, sales };
+  return { products, sales, shop };
 }
 
 function clockOfOps(ops) {
@@ -63,6 +66,7 @@ export class ShopStore {
     const db = await openDb(indexedDB, dbName);
     const store = new ShopStore({ db, baseUrl, now });
     await store.#load();
+    await initPhotos(store);
     return store;
   }
 
@@ -90,7 +94,7 @@ export class ShopStore {
       this.device = { id: SELF, deviceId: randomId(16), label: '', shopId: null, shopCode: null, isOwner: false, createdAt: this.now(), settings: { autoSync: false } };
       await transact(this.db, ['device'], 'readwrite', (tx) => tx.objectStore('device').put(this.device));
     }
-    const [ops, pending, products, stock, sales, history, checkpoint, derivedMeta, serverMeta] = await Promise.all([
+    const [ops, pending, products, stock, sales, history, checkpoint, derivedMeta, serverMeta, shopMeta] = await Promise.all([
       getAll(this.db, 'operations'),
       getAll(this.db, 'pending'),
       getAll(this.db, 'products'),
@@ -100,6 +104,7 @@ export class ShopStore {
       get(this.db, 'checkpoint', SELF),
       get(this.db, 'meta', 'derived'),
       get(this.db, 'meta', 'server'),
+      get(this.db, 'meta', 'shop'),
     ]);
     this.deviceLabels = (await get(this.db, 'meta', 'devices'))?.labels ?? {};
     const clock = clockOfOps(ops); // the log is the source of truth (SRS 6.2.1)
@@ -111,6 +116,7 @@ export class ShopStore {
       products: Object.fromEntries(products.map((p) => [p.productId, p])),
       stock: Object.fromEntries(stock.map((s) => [s.productId, strip(s, 'productId')])),
       sales: Object.fromEntries(sales.map((s) => [s.key, strip(s, 'key')])),
+      shop: shopMeta?.shop ?? { fields: {} },
     };
     this.replica = Replica.restore({
       deviceId: this.device.deviceId,
@@ -200,8 +206,9 @@ export class ShopStore {
 
   async #persistDerived(ops) {
     const ledger = this.replica.ledger;
-    const { products, sales } = touchedKeys(ops, ledger);
+    const { products, sales, shop } = touchedKeys(ops, ledger);
     await transact(this.db, ['products', 'stock', 'sales', 'meta'], 'readwrite', (tx) => {
+      if (shop) tx.objectStore('meta').put({ id: 'shop', shop: ledger.shop });
       for (const id of products) {
         if (ledger.products[id]) tx.objectStore('products').put(ledger.products[id]);
         if (ledger.stock[id]) tx.objectStore('stock').put({ productId: id, ...ledger.stock[id] });
@@ -218,6 +225,7 @@ export class ShopStore {
       for (const p of Object.values(ledger.products)) tx.objectStore('products').put(p);
       for (const [productId, s] of Object.entries(ledger.stock)) tx.objectStore('stock').put({ productId, ...s });
       for (const [key, s] of Object.entries(ledger.sales)) tx.objectStore('sales').put({ key, ...s });
+      tx.objectStore('meta').put({ id: 'shop', shop: ledger.shop });
       tx.objectStore('meta').put({ id: 'derived', clock: { ...this.replica.clock } });
     });
   }
@@ -227,7 +235,18 @@ export class ShopStore {
   /** What a synchronization would cost. Requires a connection. */
   async plan() {
     if (!this.engine) throw new Error('This device is not registered to a shop yet.');
-    return this.#reach(() => this.engine.plan());
+    const plan = await this.#reach(() => this.engine.plan());
+    return { ...plan, photos: photoPlan(this) };
+  }
+
+  /** Whether photos from other phones may be downloaded now (setting: always, Wi-Fi only, never). */
+  get canDownloadPhotos() {
+    const mode = this.settings.photoDownload ?? 'always';
+    if (mode === 'never') return false;
+    if (mode === 'always') return true;
+    // Wi-Fi only. Browsers that do not report the connection type (most computers) count as Wi-Fi.
+    const type = globalThis.navigator?.connection?.type;
+    return !type || type === 'wifi' || type === 'ethernet';
   }
 
   /** Ask the server if it is reachable (a few bytes). Never throws. */
@@ -264,6 +283,12 @@ export class ShopStore {
     let entry;
     try {
       entry = await this.#reach(() => this.engine.sync(plan));
+      // Photos travel after the entries, so a slow photo never holds up a sale.
+      try {
+        Object.assign(entry, await transferPhotos(this));
+      } catch (error) {
+        entry.photoError = String(error?.message ?? error);
+      }
       this.serverClock = vc.merge(plan?.serverClock ?? {}, vc.merge(this.serverClock, this.replica.clock));
       this.lastMerge = entry.merge;
     } catch (error) {
@@ -336,6 +361,7 @@ export class ShopStore {
     return {
       exportedAt: new Date(this.now()).toISOString(),
       device: { deviceId: this.device.deviceId, label: this.device.label, shopId: this.device.shopId },
+      shop: shopProfile(this.replica.ledger),
       clock: this.replica.clock,
       ledgerFingerprint: fingerprint(this.replica.ledger),
       operations: [...this.replica.log.values()],

@@ -3,7 +3,6 @@
 // The sale is shown as recorded only after it is stored on the phone; it can be undone for a few seconds.
 import { listProducts, OP, parseTaka } from '@khatasync/core';
 import { esc, taka, toast, inputDialog, productBadge, haptic, icon, unitWord, clockTime } from '../ui.js';
-import { productPhoto } from '../photos.js';
 import { dayTotals } from '../stats.js';
 
 const state = { lines: [], active: -1, keypadFresh: true, query: '', open: false };
@@ -69,7 +68,7 @@ export function mount(root, ctx) {
           .map((p) => {
             const inCart = state.lines.find((l) => l.productId === p.productId);
             return `<button type="button" class="product-btn ${inCart ? 'selected' : ''}" data-add="${esc(p.productId)}" aria-label="Add ${esc(p.name)}, ${taka(p.pricePaisa)}, ${p.qty} left">
-              ${productPhoto(p.productId) ? `<img class="badge photo" src="${productPhoto(p.productId)}" alt="" />` : productBadge(p.name, p.productId)}
+              ${productBadge(p.name, p.productId)}
               <span class="pb-text"><span class="pb-name">${esc(p.name)}</span>
               <span class="small">${taka(p.pricePaisa)} · ${p.qty < 0 ? `<span class="negative">${p.qty}</span>` : p.qty} left</span></span>
               ${inCart ? `<span class="pb-count" aria-hidden="true">${inCart.qty}</span>` : ''}
@@ -180,7 +179,7 @@ export function mount(root, ctx) {
     overlay.className = 'overlay';
     overlay.innerHTML = `
       <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="pd-title">
-        <div class="row">${productPhoto(id) ? `<img class="badge photo big-badge" src="${productPhoto(id)}" alt="" />` : productBadge(p.name, id)}<h2 id="pd-title" class="grow" style="margin:0">${esc(p.name)}</h2></div>
+        <div class="row">${productBadge(p.name, id, { big: true })}<h2 id="pd-title" class="grow" style="margin:0">${esc(p.name)}</h2></div>
         <div class="kv"><span>Price</span><b>${taka(p.pricePaisa)} per ${esc(unitWord(p.unit))}</b></div>
         <div class="kv"><span>In stock</span><b class="${p.qty < 0 ? 'negative' : ''}">${p.qty}</b></div>
         <div class="kv"><span>Sold today</span><b>${today.qtyByProduct[id] ?? 0}</b></div>

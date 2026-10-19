@@ -77,4 +77,19 @@ describe.each(Object.keys(relays))('relay contract: %s', (kind) => {
     expect((await relay.getClock(auth('A'))).stableClock).toEqual({ A: 1 });
     expect((await relay.getClock(auth('A'))).avgOpBytes).toBeGreaterThan(0);
   });
+
+  it('stores a photo once and serves it only to devices of the same shop', async () => {
+    const { relay, auth } = await shop(['A', 'B']);
+    const id = 'f'.repeat(64);
+    const data = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+    expect(await relay.putPhoto(auth('A'), id, data)).toEqual({ photoId: id, stored: true });
+    expect(await relay.putPhoto(auth('A'), id, 'data:image/jpeg;base64,AAAA')).toEqual({ photoId: id, stored: false }); // never replaced
+    expect((await relay.getPhoto(auth('B'), id)).data).toBe(data);
+    await expect(relay.getPhoto(auth('B'), 'e'.repeat(64))).rejects.toMatchObject({ status: 404 });
+    await expect(relay.putPhoto(auth('A'), 'bad', data)).rejects.toMatchObject({ status: 400 });
+    await expect(relay.putPhoto(auth('A'), id, '<svg onload=alert(1)>')).rejects.toMatchObject({ status: 400 });
+    await expect(relay.putPhoto(auth('A'), 'g'.repeat(64), `data:image/jpeg;base64,${'A'.repeat(90_000)}`)).rejects.toMatchObject({ status: 413 });
+    const other = await relay.createShop({ deviceId: 'Z', label: 'Other shop' });
+    await expect(relay.getPhoto({ ...other, deviceId: 'Z' }, id)).rejects.toMatchObject({ status: 404 });
+  });
 });

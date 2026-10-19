@@ -82,6 +82,10 @@ export function createApp(relay, { staticDir } = {}) {
     return req.body?.enc === 'w1' ? { ...result, enc: 'w1', ops: encodeOps(result.ops) } : result;
   }));
 
+  // Photos: uploaded once, then fetched by phones that do not have them yet
+  app.put('/api/photos/:photoId', handle(async (req) => relay.putPhoto(authFrom(req), req.params.photoId, req.body?.data)));
+  app.get('/api/photos/:photoId', handle(async (req) => relay.getPhoto(authFrom(req), req.params.photoId)));
+
   // Device list and removal
   app.get('/api/devices', handle(async (req) => relay.listDevices(authFrom(req))));
   app.delete('/api/devices/:deviceId', handle(async (req) => {

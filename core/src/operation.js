@@ -16,11 +16,17 @@ export const OP = Object.freeze({
   STOCK_LOSS: 'stock.loss',
   SALE_RECORD: 'sale.record',
   SALE_REVERSE: 'sale.reverse',
+  SHOP_UPDATE: 'shop.update',
 });
+
+/** Shop profile fields, edited from the owner's phone. Photos are references to stored images. */
+export const SHOP_FIELDS = Object.freeze(['shopName', 'ownerName', 'phone', 'address', 'note', 'logo', 'ownerPhoto']);
 
 export const LOSS_REASONS = Object.freeze(['damaged', 'expired', 'lost', 'other']);
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+// A photo is stored once on the server under this identifier (the hash of its content).
+export const PHOTO_ID_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 
 /** An operation is identified by its device identifier and sequence number. */
 export function opKey(op) {
@@ -67,6 +73,27 @@ function normalizePayload(type, payload) {
 const isId = (v) => typeof v === 'string' && ID_PATTERN.test(v);
 const isQty = (v) => Number.isSafeInteger(v) && v > 0;
 const isText = (v, max = 200) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
+const isOptionalText = (v, max) => typeof v === 'string' && v.length <= max;
+const isPhotoRef = (v) => v === null || (typeof v === 'string' && PHOTO_ID_PATTERN.test(v));
+
+function shopFieldError(k, v) {
+  switch (k) {
+    case 'shopName':
+    case 'ownerName':
+      return isText(v, 60) ? null : k;
+    case 'phone':
+      return isOptionalText(v, 20) && /^[0-9+\-\s()]*$/.test(v) ? null : k;
+    case 'address':
+      return isOptionalText(v, 200) ? null : k;
+    case 'note':
+      return isOptionalText(v, 120) ? null : k;
+    case 'logo':
+    case 'ownerPhoto':
+      return isPhotoRef(v) ? null : k;
+    default:
+      return `${k} is not editable`;
+  }
+}
 
 function validatePayload(type, p) {
   if (p === null || typeof p !== 'object' || Array.isArray(p)) return 'payload must be an object';
@@ -77,6 +104,7 @@ function validatePayload(type, p) {
       if (!isText(p.unit, 30)) return 'unit';
       if (!isPaisa(p.pricePaisa)) return 'pricePaisa';
       if (!(Number.isSafeInteger(p.openingQty) && p.openingQty >= 0)) return 'openingQty';
+      if ('photo' in p && !isPhotoRef(p.photo)) return 'photo';
       return null;
     case OP.PRODUCT_UPDATE: {
       if (!isId(p.productId)) return 'productId';
@@ -89,7 +117,8 @@ function validatePayload(type, p) {
         else if (k === 'unit' && !isText(c.unit, 30)) return 'changes.unit';
         else if (k === 'pricePaisa' && !isPaisa(c.pricePaisa)) return 'changes.pricePaisa';
         else if (k === 'active' && typeof c.active !== 'boolean') return 'changes.active';
-        else if (!['name', 'unit', 'pricePaisa', 'active'].includes(k)) return `changes.${k} is not editable`;
+        else if (k === 'photo' && !isPhotoRef(c.photo)) return 'changes.photo';
+        else if (!['name', 'unit', 'pricePaisa', 'active', 'photo'].includes(k)) return `changes.${k} is not editable`;
       }
       return null;
     }
@@ -117,6 +146,17 @@ function validatePayload(type, p) {
     case OP.SALE_REVERSE:
       if (!isId(p.sale?.deviceId)) return 'sale.deviceId';
       return isQty(p.sale.seq) ? null : 'sale.seq';
+    case OP.SHOP_UPDATE: {
+      const c = p.changes;
+      if (c === null || typeof c !== 'object' || Array.isArray(c)) return 'changes';
+      const keys = Object.keys(c);
+      if (keys.length === 0) return 'changes must not be empty';
+      for (const k of keys) {
+        const error = shopFieldError(k, c[k]);
+        if (error) return `changes.${error}`;
+      }
+      return null;
+    }
     default:
       return `unknown type ${type}`;
   }

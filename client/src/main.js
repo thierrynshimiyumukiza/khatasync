@@ -20,9 +20,9 @@ import * as inspector from './screens/inspector.js';
 import * as lab from './screens/lab.js';
 import * as settings from './screens/settings.js';
 import * as tour from './screens/tour.js';
-import { initPhotos } from './photos.js';
+import * as profile from './screens/profile.js';
 
-const SCREENS = { setup, home, sell, products, stock, sales, sync, usage, devices, reports, more, inspector, lab, settings, tour };
+const SCREENS = { setup, home, sell, products, stock, sales, sync, usage, devices, reports, more, inspector, lab, settings, tour, profile };
 // Bottom bar: Sell sits in the middle as a raised button.
 const TABS = [
   ['home', 'Home', 'home'],
@@ -37,7 +37,7 @@ const SIDE_EXTRA = [
   ['sales', 'Sales', 'receipt'],
   ['reports', 'Reports', 'chart'],
 ];
-const UNDER_MORE = new Set(['stock', 'sales', 'usage', 'devices', 'reports', 'inspector', 'lab', 'settings']);
+const UNDER_MORE = new Set(['stock', 'sales', 'usage', 'devices', 'reports', 'inspector', 'lab', 'settings', 'profile']);
 // Screens with no unsaved input, safe to redraw whenever the shop data or connection changes.
 const LIVE = new Set([home]);
 // Screens where pulling down starts a sync.
@@ -205,7 +205,6 @@ async function start() {
     app.innerHTML = `<main><h1>KhataSync could not start</h1><p>${esc(error.message)}</p><p class="muted">Storage may be blocked in this browser (for example in a private window).</p></main>`;
     return;
   }
-  await initPhotos(store.db);
   store.subscribe(updateChrome);
   if (store.rebuiltOnLoad) toast('Figures were recalculated from your records after an interrupted save.');
 

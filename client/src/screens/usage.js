@@ -1,5 +1,5 @@
 // Data usage and storage.
-import { usageTotals } from '@khatasync/core';
+import { usageTotals, syncBytes } from '@khatasync/core';
 import { bytes, dateTime, shortDuration } from '../ui.js';
 
 const entries = (n) => `${n} entr${n === 1 ? 'y' : 'ies'}`;
@@ -18,6 +18,18 @@ export function render(ctx) {
       <div><div class="name">Sync automatically</div><div class="small muted">When a connection returns, sync without asking. Off by default to save data.</div></div>
       <input type="checkbox" role="switch" id="auto-sync" ${store.settings.autoSync ? 'checked' : ''} aria-label="Sync automatically" />
     </div>
+    <div class="card">
+      <div class="name">Download photos from other phones</div>
+      <div class="segmented" role="radiogroup" aria-label="Download photos" style="margin:.5rem 0">
+        ${[['always', 'Always'], ['wifi', 'Only on Wi-Fi'], ['never', 'Never']]
+          .map(([v, label]) => {
+            const on = (store.settings.photoDownload ?? 'always') === v;
+            return `<button type="button" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}" data-photo-dl="${v}">${label}</button>`;
+          })
+          .join('')}
+      </div>
+      <p class="small muted" style="margin:0">Each photo is small, about 15 KB, and is downloaded only once. Photos added on this phone are always sent so the other phones can see them.</p>
+    </div>
     <h2>Past syncs</h2>
     <div class="card">
       ${
@@ -28,10 +40,10 @@ export function render(ctx) {
                 (h) => `<div class="usage-row">
                   <div>
                     <div class="name">${dateTime(h.startedAt)}${h.result === 'ok' ? '' : ' <span class="tag warn">failed</span>'}</div>
-                    <div class="small muted">Sent ${entries(h.opsSent)} · received ${entries(h.opsReceived)}</div>
+                    <div class="small muted">Sent ${entries(h.opsSent)} · received ${entries(h.opsReceived)}${h.photosSent || h.photosReceived ? ` · ${(h.photosSent ?? 0) + (h.photosReceived ?? 0)} photos` : ''}</div>
                   </div>
                   <div class="right">
-                    <div><b>${bytes((h.bytesSent ?? 0) + (h.bytesReceived ?? 0))}</b></div>
+                    <div><b>${bytes(syncBytes(h))}</b></div>
                     <div class="small muted">${shortDuration(h.durationMs)}</div>
                   </div>
                 </div>`,
@@ -45,6 +57,12 @@ export function render(ctx) {
 
 export function mount(root, ctx) {
   root.querySelector('#auto-sync').addEventListener('change', (e) => ctx.store.setSetting('autoSync', e.target.checked));
+  root.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-photo-dl]');
+    if (!b) return;
+    await ctx.store.setSetting('photoDownload', b.dataset.photoDl);
+    ctx.rerender();
+  });
   ctx.store.storageInfo().then((info) => {
     root.querySelector('#storage-info').innerHTML = `
       <div class="stat"><span class="muted">Entries stored</span><b>${info.operations}</b></div>

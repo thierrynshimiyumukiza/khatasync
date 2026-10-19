@@ -1,5 +1,6 @@
 // Small UI helpers shared by the screens. Plain DOM, no framework.
 import { formatTaka, formatBytes } from '@khatasync/core';
+import { productPhoto, photoById } from './photos.js';
 
 export const bytes = formatBytes;
 
@@ -125,15 +126,48 @@ export function deviceName(store, deviceId) {
   return store.deviceLabels?.[deviceId] ?? `Phone ${deviceId.slice(0, 4)}`;
 }
 
-/** A coloured badge with a product's initials, so products are recognisable at a glance. */
-export function productBadge(name, productId) {
+/**
+ * A product's photo, or a coloured badge with its initials, so products are recognisable at a
+ * glance on every screen. `big` is the larger size used in dialogs and forms.
+ */
+export function productBadge(name, productId, { big = false } = {}) {
+  const photo = productPhoto(productId);
+  if (photo) return `<img class="badge photo${big ? ' big-badge' : ''}" src="${photo}" alt="" />`;
   // Ignore sizes and numbers ("1kg", "400g", "30") so "Beans 1kg" becomes "BE", not "B1".
   const words = String(name).trim().split(/\s+/).filter((w) => /^\p{L}/u.test(w));
   const base = words.length ? words : [String(name).trim()];
   const initials = (base.length > 1 ? base[0][0] + base[1][0] : base[0].slice(0, 2)).toUpperCase();
   let h = 0;
   for (const c of String(productId)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return `<span class="badge" style="--hue:${h % 360}" aria-hidden="true">${esc(initials)}</span>`;
+  return `<span class="badge${big ? ' big-badge' : ''}" style="--hue:${h % 360}" aria-hidden="true">${esc(initials)}</span>`;
+}
+
+/** A round photo (owner, logo) by identifier, or an icon in its place. */
+export function avatar(photoId, fallbackIcon, { big = false, square = false, label = '' } = {}) {
+  const src = photoById(photoId);
+  const cls = `avatar${big ? ' big-avatar' : ''}${square ? ' square' : ''}`;
+  return src
+    ? `<img class="${cls}" src="${src}" alt="${esc(label)}" />`
+    : `<span class="${cls} empty-photo" ${label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"'}>${icon(fallbackIcon)}</span>`;
+}
+
+/**
+ * Two pickers for one photo: the camera, and the gallery. The gallery input must not have
+ * `capture`, or Android opens the camera and offers no photo library.
+ * Inputs are `${prefix}-camera` and `${prefix}-gallery`; Remove has data-remove-photo="prefix".
+ */
+export function photoPicker(prefix, src, { round = false, emptyIcon = 'camera' } = {}) {
+  const cls = round ? 'avatar big-avatar' : 'badge photo big-badge';
+  return `<div class="photo-pick" data-picker="${prefix}">
+      ${src ? `<img class="${cls}" src="${src}" alt="" />` : `<span class="${round ? 'avatar big-avatar' : 'badge big-badge'} empty-photo" aria-hidden="true">${icon(emptyIcon)}</span>`}
+      <label class="btn secondary file-btn">${icon('camera')} Take photo
+        <input type="file" accept="image/*" capture="environment" id="${prefix}-camera" hidden />
+      </label>
+      <label class="btn secondary file-btn">${icon('image')} Choose from gallery
+        <input type="file" accept="image/*" id="${prefix}-gallery" hidden />
+      </label>
+      ${src ? `<button type="button" class="ghost" data-remove-photo="${prefix}">Remove</button>` : ''}
+    </div>`;
 }
 
 /** A short vibration where the phone supports it. */
@@ -278,6 +312,8 @@ const ICONS = {
   box: '<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>',
   receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  store: '<path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v8h14v-8M10 21v-5h4v5"/>',
   image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-9 9"/>',
   backspace: '<path d="M21 5H9l-6 7 6 7h12z"/><path d="M12 9l6 6M18 9l-6 6"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',

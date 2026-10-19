@@ -1,6 +1,7 @@
 // "More" menu.
 export function render(ctx) {
   const items = [
+    ['#/profile', 'Shop profile', ctx.store.device.isOwner ? 'Shop name, owner, logo and contact' : 'Shop name, owner and contact'],
     ['#/stock', 'Stock', 'Stock arrivals and losses'],
     ['#/sales', 'Sales', 'Sales by day, reverse a sale'],
     ['#/reports', 'Reports', 'Daily summary, stock report, export'],

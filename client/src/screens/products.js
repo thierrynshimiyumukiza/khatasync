@@ -1,30 +1,16 @@
 // Products: add, edit and deactivate. Every change is an operation in the log.
 import { listProducts, OP, parseTaka, randomId } from '@khatasync/core';
-import { esc, taka, toast, confirmDialog, productBadge, unitWord, icon, enableSwipe } from '../ui.js';
-import { productPhoto, shrinkImage, savePhoto, removePhoto } from '../photos.js';
+import { esc, taka, toast, confirmDialog, productBadge, unitWord, icon, enableSwipe, photoPicker } from '../ui.js';
+import { productPhoto, shrinkImage, storePhoto } from '../photos.js';
 
 const view = { editing: null, adding: false, showInactive: false, pendingPhoto: null };
 
-function thumb(p) {
-  const photo = productPhoto(p.productId);
-  return photo ? `<img class="badge photo" src="${photo}" alt="" />` : productBadge(p.name, p.productId);
-}
-
-/** Optional photo: shown in the form, kept on this phone only. */
+/** Optional photo. Shared with the shop's other phones at the next sync. */
 function photoField(p) {
   const src = view.pendingPhoto ?? (p ? productPhoto(p.productId) : null);
   return `
-    <label>Photo <span class="muted small">(optional, stays on this phone)</span></label>
-    <div class="photo-pick">
-      ${src ? `<img class="badge photo big-badge" src="${src}" alt="Product photo" />` : `<span class="badge big-badge empty-photo">${icon('camera')}</span>`}
-      <label class="btn secondary file-btn">${icon('camera')} Take photo
-        <input type="file" accept="image/*" capture="environment" id="pf-photo-camera" hidden />
-      </label>
-      <label class="btn secondary file-btn">${icon('image')} Choose from gallery
-        <input type="file" accept="image/*" id="pf-photo-gallery" hidden />
-      </label>
-      ${src ? '<button type="button" class="ghost" data-remove-photo>Remove</button>' : ''}
-    </div>`;
+    <label>Photo <span class="muted small">(optional, shown on every phone after a sync)</span></label>
+    ${photoPicker('pf-photo', src)}`;
 }
 
 function productForm(p) {
@@ -85,7 +71,7 @@ export function mount(root, ctx) {
             : `<ul class="list">${products
                 .map(
                   (p) => `<li data-swipe="${esc(p.productId)}" data-swipe-label="Edit">
-                    ${thumb(p)}
+                    ${productBadge(p.name, p.productId)}
                     <div class="grow"><div class="name">${esc(p.name)} ${p.active ? '' : '<span class="tag grey">not sold</span>'}</div>
                       <div class="small muted">${taka(p.pricePaisa)} per ${esc(unitWord(p.unit))}</div></div>
                     <div class="right ${p.qty < 0 ? 'negative' : ''}">${p.qty} ${esc(p.unit)}</div>
@@ -108,7 +94,9 @@ export function mount(root, ctx) {
     if (t.hasAttribute('data-cancel')) Object.assign(view, { adding: false, editing: null, pendingPhoto: null });
     if (t.hasAttribute('data-inactive')) view.showInactive = !view.showInactive;
     if (t.hasAttribute('data-remove-photo')) {
-      if (view.editing) await removePhoto(ctx.store.db, view.editing);
+      if (view.editing && ctx.store.replica.ledger.products[view.editing]?.fields.photo?.value) {
+        await ctx.store.record(OP.PRODUCT_UPDATE, { productId: view.editing, changes: { photo: null } });
+      }
       view.pendingPhoto = null;
     }
     if (t.hasAttribute('data-toggle-active')) {
@@ -138,7 +126,8 @@ export function mount(root, ctx) {
     try {
       const dataUrl = await shrinkImage(e.target.files[0]);
       if (view.editing) {
-        await savePhoto(ctx.store.db, view.editing, dataUrl);
+        const photo = await storePhoto(ctx.store, dataUrl);
+        await ctx.store.record(OP.PRODUCT_UPDATE, { productId: view.editing, changes: { photo } });
         toast('Photo saved', { success: true });
       } else view.pendingPhoto = dataUrl;
       draw();
@@ -173,8 +162,8 @@ export function mount(root, ctx) {
         const openingQty = Number(data.qty || 0);
         if (!Number.isSafeInteger(openingQty) || openingQty < 0) return fail('Stock must be a whole number, 0 or more.');
         const productId = randomId(12);
-        await ctx.store.record(OP.PRODUCT_CREATE, { productId, name, unit, pricePaisa, openingQty });
-        if (view.pendingPhoto) await savePhoto(ctx.store.db, productId, view.pendingPhoto);
+        const photo = view.pendingPhoto ? await storePhoto(ctx.store, view.pendingPhoto) : null;
+        await ctx.store.record(OP.PRODUCT_CREATE, { productId, name, unit, pricePaisa, openingQty, ...(photo ? { photo } : {}) });
         toast(`${name} added`);
       } else {
         const p = all().find((x) => x.productId === view.editing);

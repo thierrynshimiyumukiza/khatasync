@@ -1,5 +1,5 @@
 // Reports: daily summary, stock report and export.
-import { salesBetween, listProducts } from '@khatasync/core';
+import { salesBetween, listProducts, shopProfile } from '@khatasync/core';
 import { esc, taka, dayRange, todayString, confirmDialog, toast, dayPicker, bindDayPicker, icon } from '../ui.js';
 import { lastDays, byHour, productRanking, slowMovers } from '../stats.js';
 import { barChart, rankBars } from '../charts.js';
@@ -44,9 +44,12 @@ export function mount(root, ctx) {
     const hours = byHour(ledger, from, to);
     const best = productRanking(ledger, week[0].from, to).slice(0, 5);
     const slow = slowMovers(ledger, 14, from + 12 * 3600_000).slice(0, 5);
+    const shop = shopProfile(ledger);
+    const contact = [shop.address, shop.phone].filter(Boolean).map(esc).join(' · ');
     const short = (paisa) => (paisa >= 100_000 ? `৳${Math.round(paisa / 100_000)}k` : taka(paisa));
     el.innerHTML = `
       <h1>Reports</h1>
+      ${shop.shopName ? `<p class="muted small" style="margin-top:-.5rem"><b>${esc(shop.shopName)}</b>${contact ? ` · ${contact}` : ''}</p>` : ''}
       ${dayPicker('rep-day', day)}
       <div class="report-grid">
         <section class="card">
