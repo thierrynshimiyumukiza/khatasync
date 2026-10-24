@@ -5,6 +5,7 @@ import './layout.css';
 import { ShopStore } from './shopStore.js';
 import { esc, icon, timeAgo, toast, connectionState, haptic, friendlyError } from './ui.js';
 import { applyPrefs } from './prefs.js';
+import { keepNgrokUpdatesWorking } from './ngrok.js';
 import * as setup from './screens/setup.js';
 import * as home from './screens/home.js';
 import * as sell from './screens/sell.js';
@@ -24,8 +25,10 @@ import * as profile from './screens/profile.js';
 import * as order from './screens/order.js';
 import * as orders from './screens/orders.js';
 import * as expenses from './screens/expenses.js';
+import * as money from './screens/money.js';
+import * as books from './screens/books.js';
 
-const SCREENS = { setup, home, sell, products, stock, sales, sync, usage, devices, reports, more, inspector, lab, settings, tour, profile, order, orders, expenses };
+const SCREENS = { setup, home, sell, products, stock, sales, sync, usage, devices, reports, more, inspector, lab, settings, tour, profile, order, orders, expenses, money, books };
 // Bottom bar: Sell sits in the middle as a raised button.
 const TABS = [
   ['home', 'Home', 'home'],
@@ -40,7 +43,7 @@ const SIDE_EXTRA = [
   ['sales', 'Sales', 'receipt'],
   ['reports', 'Reports', 'chart'],
 ];
-const UNDER_MORE = new Set(['stock', 'sales', 'usage', 'devices', 'reports', 'inspector', 'lab', 'settings', 'profile', 'order', 'orders', 'expenses']);
+const UNDER_MORE = new Set(['stock', 'sales', 'usage', 'devices', 'reports', 'inspector', 'lab', 'settings', 'profile', 'order', 'orders', 'expenses', 'money', 'books']);
 // Screens with no unsaved input, safe to redraw whenever the shop data or connection changes.
 const LIVE = new Set([home]);
 // Screens where pulling down starts a sync.
@@ -200,6 +203,7 @@ function setupPullToSync() {
 }
 
 async function start() {
+  keepNgrokUpdatesWorking();
   applyPrefs();
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyPrefs());
   try {
@@ -238,7 +242,19 @@ async function start() {
       updateReady = true;
       showUpdateBanner();
     });
-    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+    navigator.serviceWorker
+      .register('/sw.js', { scope: '/' })
+      .then((reg) => {
+        // An installed app is often resumed, not reopened, so the browser would rarely look for a
+        // new version. Look when the app comes back to the screen (at most every 10 minutes).
+        let lastCheck = Date.now();
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState !== 'visible' || !navigator.onLine || Date.now() - lastCheck < 600_000) return;
+          lastCheck = Date.now();
+          reg.update().catch(() => {});
+        });
+      })
+      .catch(() => {});
   }
   openSharedText();
   route();

@@ -1,5 +1,5 @@
 // Home dashboard: how today is going, what needs attention, and what just happened.
-import { oversoldProducts, shopProfile, isCounted, profitBetween } from '@khatasync/core';
+import { oversoldProducts, shopProfile, isCounted, profitBetween, moneyBalances } from '@khatasync/core';
 import { esc, taka, clockTime, deviceName, productBadge, icon, animateCounters, avatar, saleTags } from '../ui.js';
 import { dayTotals, percentChange, lastDays, lowStock, recentSales, productRanking, greeting, LOW_STOCK_AT } from '../stats.js';
 import { sparkline, rankBars } from '../charts.js';
@@ -56,13 +56,17 @@ function header(store) {
 /** Today's profit, once costs are known. Says so when some items sold had no cost recorded. */
 function profitLine(ledger, from) {
   const p = profitBetween(ledger, from, from + 86_400_000);
-  if (p.revenuePaisa === 0 && p.expensesPaisa === 0) return '';
+  // Cash in the drawer, once the shop has recorded the money it started with.
+  const cash = Object.keys(ledger.moves ?? {}).length
+    ? `<a class="profit-line" href="#/money"><span class="muted small">Cash in drawer</span> <b class="${moneyBalances(ledger).cash < 0 ? 'negative' : ''}">${taka(moneyBalances(ledger).cash)}</b></a>`
+    : '';
+  if (p.revenuePaisa === 0 && p.expensesPaisa === 0) return cash;
   if (p.cogsPaisa === 0 && p.uncostedQty > 0) {
-    return '<a class="small muted profit-line" href="#/stock">Add what you paid for stock to see your profit</a>';
+    return `<a class="small muted profit-line" href="#/stock">Add what you paid for stock to see your profit</a>${cash}`;
   }
   return `<a class="profit-line" href="#/reports"><span class="muted small">Profit today</span> <b class="${p.netPaisa < 0 ? 'negative' : ''}">${taka(p.netPaisa)}</b>${
     p.uncostedQty ? ' <span class="small muted">(some items have no cost)</span>' : ''
-  }</a>`;
+  }</a>${cash}`;
 }
 
 function changeChip(today, yesterday) {

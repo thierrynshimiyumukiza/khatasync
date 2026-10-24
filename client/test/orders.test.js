@@ -88,3 +88,15 @@ describe('typed orders', () => {
     expect(r.lines.map((l) => [l.productId, l.qty])).toEqual([['rice1', 2]]);
   });
 });
+
+describe('updates behind ngrok', () => {
+  it('sets the cookie that lets the browser fetch new versions through a free ngrok address', async () => {
+    const { keepNgrokUpdatesWorking } = await import('../src/ngrok.js');
+    const doc = { cookie: '' };
+    expect(keepNgrokUpdatesWorking(doc, 'unprudentially-puisne-anja.ngrok-free.dev')).toBe(true);
+    expect(doc.cookie).toMatch(/^abuse_interstitial=unprudentially-puisne-anja\.ngrok-free\.dev; path=\/; max-age=31536000/);
+    const other = { cookie: '' };
+    expect(keepNgrokUpdatesWorking(other, 'localhost')).toBe(false);
+    expect(other.cookie).toBe('');
+  });
+});

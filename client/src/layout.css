@@ -232,3 +232,19 @@ a:focus-visible, .tile:focus-visible, .sync-strip:focus-visible { outline: 3px s
 .profit-line { display: block; margin-top: .5rem; color: inherit; text-decoration: none; }
 /* Icons inside text buttons and button-styled links (Share, Copy, Reply on WhatsApp, Add). */
 button > svg, .btn > svg { width: 1.15rem; height: 1.15rem; flex: none; vertical-align: -0.2em; }
+.pay-choice { margin: .75rem 0 0; }
+/* Books */
+.tab-strip { display: flex; gap: .4rem; overflow-x: auto; padding-bottom: .4rem; margin-bottom: .5rem; scrollbar-width: none; }
+.tab-strip .chip-btn { flex: none; white-space: nowrap; padding: .3rem .85rem; }
+.books-period { align-items: center; gap: .75rem; margin-bottom: .5rem; }
+.books-period label { margin: 0; }
+.books-period select { width: auto; }
+table.books { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+table.books td, table.books th { padding: .45rem .3rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.books tr.sub td { font-weight: 650; background: var(--card-2); }
+table.books tr.total td { font-weight: 800; border-top: 2px solid var(--text); border-bottom: 3px double var(--text); }
+table.books tr.head td { font-weight: 800; padding-top: .9rem; }
+table.books td.indent { padding-left: 1.5rem; }
+table.books.journal tr.sub td { font-weight: 600; font-size: .9rem; }
+.money-row { color: inherit; text-decoration: none; }
+section.card:has(table.books) { overflow-x: auto; }

@@ -8,26 +8,39 @@
 
 import {
   Replica, SyncEngine, OP, opKey, httpTransport, httpRegistration, randomId,
-  vectorClock as vc, fingerprint, shopProfile,
+  vectorClock as vc, fingerprint, shopProfile, LEDGER_FORMAT,
 } from '@khatasync/core';
 import { openDb, transact, getAll, get } from './idb.js';
 import { initPhotos, photoPlan, transferPhotos } from './photos.js';
 
 const SELF = 'self';
 
+/** Smaller parts of the ledger, each saved as one record in 'meta' under `set:<name>`. */
+const RECORD_SETS = ['orders', 'expenses', 'purchases', 'losses', 'moves'];
+
+/** Which record sets an operation can change. */
+function setsOf(op) {
+  const p = op.payload;
+  if (op.type === OP.SALE_RECORD && p.orderId) return ['orders'];
+  if (op.type === OP.EXPENSE_RECORD || op.type === OP.EXPENSE_REVERSE) return ['expenses'];
+  if ((op.type === OP.STOCK_RECEIPT && p.costPaisa !== undefined) || (op.type === OP.PRODUCT_CREATE && p.unitCostPaisa !== undefined)) return ['purchases'];
+  if (op.type === OP.STOCK_LOSS) return ['losses'];
+  if (op.type === OP.MONEY_MOVE) return ['moves'];
+  return [];
+}
+
 /**
- * Product, stock and sale keys touched by a set of operations, and whether the shop profile,
- * orders or expenses changed.
+ * Product, stock and sale keys touched by a set of operations, whether the shop profile changed,
+ * and which record sets changed.
  */
 function touchedKeys(ops, ledger) {
   const products = new Set();
   const sales = new Set();
+  const sets = new Set();
   let shop = false;
-  let orders = false;
-  let expenses = false;
   for (const op of ops) {
     if (op.type === OP.SHOP_UPDATE) shop = true;
-    if (op.type === OP.EXPENSE_RECORD || op.type === OP.EXPENSE_REVERSE) expenses = true;
+    for (const s of setsOf(op)) sets.add(s);
     const p = op.payload;
     if (p.productId) products.add(p.productId);
     if (op.type === OP.SALE_RECORD) {
@@ -36,7 +49,6 @@ function touchedKeys(ops, ledger) {
     }
     if (op.type === OP.SALE_RECORD && p.orderId) {
       // Another sale of the same order may have just become a duplicate and given its stock back.
-      orders = true;
       for (const [key, s] of Object.entries(ledger.sales)) {
         if (s.orderId !== p.orderId) continue;
         sales.add(key);
@@ -49,7 +61,7 @@ function touchedKeys(ops, ledger) {
       for (const l of ledger.sales[key]?.lines ?? []) products.add(l.productId);
     }
   }
-  return { products, sales, shop, orders, expenses };
+  return { products, sales, shop, sets };
 }
 
 function clockOfOps(ops) {
@@ -121,7 +133,7 @@ export class ShopStore {
       get(this.db, 'meta', 'server'),
       get(this.db, 'meta', 'shop'),
     ]);
-    const [ordersMeta, expensesMeta] = await Promise.all([get(this.db, 'meta', 'orders'), get(this.db, 'meta', 'expenses')]);
+    const setRecords = await Promise.all(RECORD_SETS.map((name) => get(this.db, 'meta', `set:${name}`)));
     this.deviceLabels = (await get(this.db, 'meta', 'devices'))?.labels ?? {};
     const clock = clockOfOps(ops); // the log is the source of truth (SRS 6.2.1)
     const strip = (rec, key) => {
@@ -133,8 +145,7 @@ export class ShopStore {
       stock: Object.fromEntries(stock.map((s) => [s.productId, strip(s, 'productId')])),
       sales: Object.fromEntries(sales.map((s) => [s.key, strip(s, 'key')])),
       shop: shopMeta?.shop ?? { fields: {} },
-      orders: ordersMeta?.orders ?? {},
-      expenses: expensesMeta?.expenses ?? {},
+      ...Object.fromEntries(RECORD_SETS.map((name, i) => [name, setRecords[i]?.records ?? {}])),
     };
     this.replica = Replica.restore({
       deviceId: this.device.deviceId,
@@ -150,10 +161,17 @@ export class ShopStore {
     this.serverClock = serverMeta?.clock ?? {};
 
     // Derived state older than the log (interrupted write) → rebuild from the log.
-    if (!derivedMeta || !vc.equal(derivedMeta.clock, clock)) {
+    // Derived state saved by an older version of the app → rebuild from the whole log, so the new
+    // parts (for example the records the books need) cover everything ever recorded.
+    const olderFormat = (derivedMeta?.format ?? 1) !== LEDGER_FORMAT;
+    if (!derivedMeta || !vc.equal(derivedMeta.clock, clock) || olderFormat) {
+      if (olderFormat && derivedMeta) {
+        this.replica.checkpoint = null; // made by the older version; the next sync makes a new one
+        await transact(this.db, ['checkpoint'], 'readwrite', (tx) => tx.objectStore('checkpoint').clear());
+      }
       this.replica.rebuild();
       await this.#persistAllDerived();
-      this.rebuiltOnLoad = true;
+      if (!olderFormat || !derivedMeta || !vc.equal(derivedMeta.clock, clock)) this.rebuiltOnLoad = true;
     }
     this.#makeEngine();
   }
@@ -224,17 +242,16 @@ export class ShopStore {
 
   async #persistDerived(ops) {
     const ledger = this.replica.ledger;
-    const { products, sales, shop, orders, expenses } = touchedKeys(ops, ledger);
+    const { products, sales, shop, sets } = touchedKeys(ops, ledger);
     await transact(this.db, ['products', 'stock', 'sales', 'meta'], 'readwrite', (tx) => {
       if (shop) tx.objectStore('meta').put({ id: 'shop', shop: ledger.shop });
-      if (orders) tx.objectStore('meta').put({ id: 'orders', orders: ledger.orders });
-      if (expenses) tx.objectStore('meta').put({ id: 'expenses', expenses: ledger.expenses });
+      for (const name of sets) tx.objectStore('meta').put({ id: `set:${name}`, records: ledger[name] ?? {} });
       for (const id of products) {
         if (ledger.products[id]) tx.objectStore('products').put(ledger.products[id]);
         if (ledger.stock[id]) tx.objectStore('stock').put({ productId: id, ...ledger.stock[id] });
       }
       for (const key of sales) if (ledger.sales[key]) tx.objectStore('sales').put({ key, ...ledger.sales[key] });
-      tx.objectStore('meta').put({ id: 'derived', clock: { ...this.replica.clock } });
+      tx.objectStore('meta').put({ id: 'derived', clock: { ...this.replica.clock }, format: LEDGER_FORMAT });
     });
   }
 
@@ -246,9 +263,8 @@ export class ShopStore {
       for (const [productId, s] of Object.entries(ledger.stock)) tx.objectStore('stock').put({ productId, ...s });
       for (const [key, s] of Object.entries(ledger.sales)) tx.objectStore('sales').put({ key, ...s });
       tx.objectStore('meta').put({ id: 'shop', shop: ledger.shop });
-      tx.objectStore('meta').put({ id: 'orders', orders: ledger.orders ?? {} });
-      tx.objectStore('meta').put({ id: 'expenses', expenses: ledger.expenses ?? {} });
-      tx.objectStore('meta').put({ id: 'derived', clock: { ...this.replica.clock } });
+      for (const name of RECORD_SETS) tx.objectStore('meta').put({ id: `set:${name}`, records: ledger[name] ?? {} });
+      tx.objectStore('meta').put({ id: 'derived', clock: { ...this.replica.clock }, format: LEDGER_FORMAT });
     });
   }
 

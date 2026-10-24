@@ -6,6 +6,7 @@
 // the shop's KhataSync app; nothing here talks to the shop's records.
 import '../style.css';
 import './catalogue.css';
+import { keepNgrokUpdatesWorking } from '../ngrok.js';
 import { decodeCatalogue, newOrderId, orderMessage, whatsappLink, takaText, waNumber } from '../orders.js';
 
 const root = document.getElementById('shop');
@@ -158,6 +159,7 @@ async function refresh() {
 }
 
 function start() {
+  keepNgrokUpdatesWorking();
   const encoded = new URLSearchParams(location.hash.slice(1)).get('c');
   const saved = load(STORE_KEY);
   try {

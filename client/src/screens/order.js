@@ -32,6 +32,7 @@ function draftFrom(params, products) {
       missing: Boolean(l.productId && !known.has(l.productId)),
     })),
     done: null, // the sale op once accepted
+    payment: 'cash',
   };
 }
 
@@ -124,6 +125,9 @@ export function mount(root, ctx) {
         <div class="stat"><span class="muted">Total at today's prices</span><span class="value">${taka(total())}</span></div>
         <p class="small muted">The shop's own prices are used, whatever the message says.</p>
       </div>
+      <div class="segmented" role="radiogroup" aria-label="Paid with">${[['cash', 'Cash'], ['mobile', 'bKash / Nagad']]
+        .map(([v, label]) => `<button type="button" role="radio" aria-checked="${draft.payment === v}" class="${draft.payment === v ? 'on' : ''}" data-pay="${v}">${label}</button>`)
+        .join('')}</div>
       <div class="actions">
         <a class="btn secondary" href="#/orders">Cancel</a>
         <button type="button" data-accept ${sold || !chosen().length ? 'disabled' : ''}>Accept and sell · ${taka(total())}</button>
@@ -144,6 +148,7 @@ export function mount(root, ctx) {
   el.addEventListener('click', async (e) => {
     const t = e.target.closest('button');
     if (!t) return;
+    if (t.dataset.pay) draft.payment = t.dataset.pay;
     if (t.dataset.inc) draft.lines[Number(t.dataset.inc)].qty += 1;
     if (t.dataset.dec) {
       const l = draft.lines[Number(t.dataset.dec)];
@@ -163,7 +168,7 @@ export function mount(root, ctx) {
       }));
       try {
         const customer = draft.customer.trim().slice(0, 60);
-        draft.done = await store.record(OP.SALE_RECORD, { lines, orderId: draft.orderId, ...(customer ? { customer } : {}) });
+        draft.done = await store.record(OP.SALE_RECORD, { lines, orderId: draft.orderId, payment: draft.payment, ...(customer ? { customer } : {}) });
         haptic(30);
         toast(`Order #${draft.orderId} sold`, { success: true });
       } catch (error) {

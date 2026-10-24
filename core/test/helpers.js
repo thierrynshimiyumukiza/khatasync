@@ -38,7 +38,11 @@ export function runHistory(actions, deviceCount = 3) {
       });
     } else if (kind === 1) {
       // Half of the deliveries have a known cost.
-      r.record(OP.STOCK_RECEIPT, { productId: pick(products, a), qty: 1 + (b % 10), ...(a % 2 ? {} : { costPaisa: (b % 50) * 100 }) });
+      r.record(OP.STOCK_RECEIPT, {
+        productId: pick(products, a),
+        qty: 1 + (b % 10),
+        ...(a % 2 ? {} : { costPaisa: (b % 50) * 100, paidFrom: b % 3 ? 'cash' : 'mobile' }),
+      });
     } else if (kind === 2) {
       r.record(OP.STOCK_LOSS, { productId: pick(products, a), qty: 1 + (b % 3), reason: 'damaged' });
     } else if (kind === 3) {
@@ -47,6 +51,7 @@ export function runHistory(actions, deviceCount = 3) {
       r.record(OP.SALE_RECORD, {
         lines: [{ productId: pick(products, a), qty: 1 + (b % 8), pricePaisa: 100 + (b % 20) * 5, costPaisa: (a % 30) * 5 }],
         ...(b % 3 === 0 ? { orderId: `ORD${a % 3}` } : {}),
+        ...(a % 4 === 1 ? { payment: 'mobile' } : {}),
       });
     } else if (kind === 4) {
       r.record(OP.PRODUCT_UPDATE, { productId: pick(products, a), changes: { pricePaisa: 100 + (b % 90) * 10 } });
@@ -61,8 +66,11 @@ export function runHistory(actions, deviceCount = 3) {
         r.record(OP.SALE_REVERSE, { sale: { deviceId, seq: Number(seq) } });
       }
     } else if (kind === 6) {
-      if (b % 2) r.record(OP.EXPENSE_RECORD, { amountPaisa: 100 + (a % 40) * 50, category: 'transport' });
-      else r.record(OP.PRODUCT_DEACTIVATE, { productId: pick(products, a) });
+      const places = ['owner', 'cash', 'mobile', 'petty'];
+      if (b % 3 === 1) r.record(OP.EXPENSE_RECORD, { amountPaisa: 100 + (a % 40) * 50, category: 'transport', paidFrom: ['cash', 'mobile', 'petty'][a % 3] });
+      else if (b % 3 === 2 && places[a % 4] !== places[(a + 1 + (b % 3)) % 4]) {
+        r.record(OP.MONEY_MOVE, { from: places[a % 4], to: places[(a + 1 + (b % 3)) % 4], amountPaisa: 100 + (b % 30) * 100 });
+      } else r.record(OP.PRODUCT_DEACTIVATE, { productId: pick(products, a) });
     } else {
       // Direct exchange of a random prefix of what the other side is missing.
       const other = devices[(device + 1 + (a % (deviceCount - 1))) % deviceCount];

@@ -27,8 +27,19 @@
 import * as vc from './vectorClock.js';
 import { OP, opKey, refKey } from './operation.js';
 
+/**
+ * Shape of the derived state. Phones compare it with the version they saved; a newer shape means
+ * the derived state is rebuilt from the operation log on start (the log never changes).
+ */
+export const LEDGER_FORMAT = 2;
+
 export function emptyLedger() {
-  return { products: {}, stock: {}, sales: {}, shop: { fields: {} }, orders: {}, expenses: {} };
+  return { products: {}, stock: {}, sales: {}, shop: { fields: {} }, orders: {}, expenses: {}, purchases: {}, losses: {}, moves: {} };
+}
+
+/** Grow-only record sets, kept for the books: deliveries with a cost, stock losses, money moved. */
+function recordIn(ledger, set, op, record) {
+  (ledger[set] ??= {})[opKey(op)] = { deviceId: op.deviceId, deviceTime: op.deviceTime, ...record };
 }
 
 /** A sale counts in totals and stock unless it was reversed or duplicates another sale of its order. */
@@ -123,7 +134,11 @@ export function applyOperation(ledger, op) {
       if (p.photo) setField(product, 'photo', p.photo, op);
       if (p.openingQty > 0) {
         addTo(stockEntry(ledger, p.productId).inc, op.deviceId, p.openingQty);
-        if (p.unitCostPaisa !== undefined) addCost(ledger, p.productId, op.deviceId, p.openingQty, p.openingQty * p.unitCostPaisa);
+        if (p.unitCostPaisa !== undefined) {
+          addCost(ledger, p.productId, op.deviceId, p.openingQty, p.openingQty * p.unitCostPaisa);
+          // Goods the shop already had: the owner's capital, not a purchase paid today.
+          recordIn(ledger, 'purchases', op, { productId: p.productId, qty: p.openingQty, costPaisa: p.openingQty * p.unitCostPaisa, paidFrom: 'owner' });
+        }
         return [p.productId];
       }
       stockEntry(ledger, p.productId);
@@ -142,10 +157,14 @@ export function applyOperation(ledger, op) {
     }
     case OP.STOCK_RECEIPT:
       addTo(stockEntry(ledger, p.productId).inc, op.deviceId, p.qty);
-      if (p.costPaisa !== undefined) addCost(ledger, p.productId, op.deviceId, p.qty, p.costPaisa);
+      if (p.costPaisa !== undefined) {
+        addCost(ledger, p.productId, op.deviceId, p.qty, p.costPaisa);
+        recordIn(ledger, 'purchases', op, { productId: p.productId, qty: p.qty, costPaisa: p.costPaisa, paidFrom: p.paidFrom ?? 'cash' });
+      }
       return [p.productId];
     case OP.STOCK_LOSS:
       addTo(stockEntry(ledger, p.productId).dec, op.deviceId, p.qty);
+      recordIn(ledger, 'losses', op, { productId: p.productId, qty: p.qty, reason: p.reason });
       return [p.productId];
     case OP.SALE_RECORD: {
       const key = opKey(op);
@@ -157,6 +176,7 @@ export function applyOperation(ledger, op) {
         deviceTime: op.deviceTime,
         reversedBy: null,
         ...(p.orderId ? { orderId: p.orderId, customer: p.customer ?? null, duplicate: false } : {}),
+        ...(p.payment ? { payment: p.payment } : {}),
       };
       for (const line of p.lines) addTo(stockEntry(ledger, line.productId).dec, op.deviceId, line.qty);
       const returned = p.orderId ? settleOrder(ledger, p.orderId, key) : [];
@@ -167,11 +187,11 @@ export function applyOperation(ledger, op) {
       if (!sale) return []; // reference to something that is not a sale: ignored everywhere
       const key = opKey(op);
       if (sale.reversedBy !== null) {
-        // Concurrent reversals of the same sale: keep the smallest key, return stock only once.
-        if (key < sale.reversedBy) sale.reversedBy = key;
+        // Concurrent reversals of the same sale: keep the smallest key (and its time), return stock only once.
+        if (key < sale.reversedBy) Object.assign(sale, { reversedBy: key, reversedAt: op.deviceTime });
         return [];
       }
-      sale.reversedBy = key;
+      Object.assign(sale, { reversedBy: key, reversedAt: op.deviceTime });
       return sale.duplicate ? [] : returnStock(ledger, sale); // a duplicate's stock was already returned
     }
     case OP.EXPENSE_RECORD:
@@ -183,7 +203,11 @@ export function applyOperation(ledger, op) {
         note: p.note ?? '',
         deviceTime: op.deviceTime,
         reversedBy: null,
+        paidFrom: p.paidFrom ?? 'cash',
       };
+      return [];
+    case OP.MONEY_MOVE:
+      recordIn(ledger, 'moves', op, { from: p.from, to: p.to, amountPaisa: p.amountPaisa, note: p.note ?? '' });
       return [];
     case OP.EXPENSE_REVERSE: {
       const expense = ledger.expenses?.[refKey(p.expense)];
@@ -267,26 +291,6 @@ export function expensesBetween(ledger, from, to) {
   const byCategory = {};
   for (const e of counted) byCategory[e.category] = (byCategory[e.category] ?? 0) + e.amountPaisa;
   return { expenses, totalPaisa: counted.reduce((a, e) => a + e.amountPaisa, 0), byCategory };
-}
-
-/**
- * Profit for [from, to): sales − cost of the goods sold − expenses. Items sold before their
- * product had a cost are counted in `uncostedQty`, so the screen can say the figure is incomplete.
- */
-export function profitBetween(ledger, from, to) {
-  const sales = salesBetween(ledger, from, to);
-  let cogsPaisa = 0;
-  let uncostedQty = 0;
-  for (const s of sales.sales) {
-    if (!isCounted(s)) continue;
-    for (const l of s.lines) {
-      if (l.costPaisa === undefined) uncostedQty += l.qty;
-      else cogsPaisa += l.qty * l.costPaisa;
-    }
-  }
-  const expensesPaisa = expensesBetween(ledger, from, to).totalPaisa;
-  const grossPaisa = sales.totalPaisa - cogsPaisa;
-  return { revenuePaisa: sales.totalPaisa, cogsPaisa, grossPaisa, expensesPaisa, netPaisa: grossPaisa - expensesPaisa, uncostedQty };
 }
 
 /** Sales whose device time falls in [from, to). Reversed and duplicate sales are excluded from totals. */

@@ -19,9 +19,19 @@ export const OP = Object.freeze({
   SHOP_UPDATE: 'shop.update',
   EXPENSE_RECORD: 'expense.record',
   EXPENSE_REVERSE: 'expense.reverse',
+  MONEY_MOVE: 'money.move',
 });
 
 export const EXPENSE_CATEGORIES = Object.freeze(['rent', 'electricity', 'transport', 'wages', 'supplies', 'other']);
+
+/** How a customer paid: cash, or mobile money (bKash, Nagad...). */
+export const PAYMENT_METHODS = Object.freeze(['cash', 'mobile']);
+
+/**
+ * Where the shop's money is. 'owner' is the owner's own pocket: money moved from it is capital
+ * the owner puts in; money moved to it is the owner taking money out (drawings).
+ */
+export const MONEY_PLACES = Object.freeze(['owner', 'cash', 'mobile', 'petty']);
 
 /** Order numbers come from the customer's order message (for example a WhatsApp order). */
 export const ORDER_ID_PATTERN = /^[A-Z0-9]{4,12}$/;
@@ -79,6 +89,7 @@ function normalizePayload(type, payload) {
   const out = { lines, totalPaisa: lines.reduce((sum, l) => sum + l.lineTotalPaisa, 0) };
   if (payload.orderId) out.orderId = payload.orderId;
   if (payload.customer) out.customer = payload.customer;
+  if (payload.payment) out.payment = payload.payment;
   return out;
 }
 
@@ -140,8 +151,9 @@ function validatePayload(type, p) {
     case OP.STOCK_RECEIPT:
       if (!isId(p.productId)) return 'productId';
       if (!isQty(p.qty)) return 'qty';
-      // Optional: what the whole delivery cost, for the average cost and profit.
-      return 'costPaisa' in p && !isPaisa(p.costPaisa) ? 'costPaisa' : null;
+      // Optional: what the whole delivery cost, for the average cost and profit, and how it was paid.
+      if ('costPaisa' in p && !isPaisa(p.costPaisa)) return 'costPaisa';
+      return 'paidFrom' in p && !['cash', 'mobile'].includes(p.paidFrom) ? 'paidFrom' : null;
     case OP.STOCK_LOSS:
       if (!isId(p.productId)) return 'productId';
       if (!isQty(p.qty)) return 'qty';
@@ -159,6 +171,7 @@ function validatePayload(type, p) {
       }
       if ('orderId' in p && !(typeof p.orderId === 'string' && ORDER_ID_PATTERN.test(p.orderId))) return 'orderId';
       if ('customer' in p && !isText(p.customer, 60)) return 'customer';
+      if ('payment' in p && !PAYMENT_METHODS.includes(p.payment)) return 'payment';
       return p.totalPaisa === total ? null : 'totalPaisa';
     }
     case OP.SALE_REVERSE:
@@ -167,10 +180,16 @@ function validatePayload(type, p) {
     case OP.EXPENSE_RECORD:
       if (!(isPaisa(p.amountPaisa) && p.amountPaisa > 0)) return 'amountPaisa';
       if (!EXPENSE_CATEGORIES.includes(p.category)) return 'category';
+      if ('paidFrom' in p && !['cash', 'mobile', 'petty'].includes(p.paidFrom)) return 'paidFrom';
       return 'note' in p && !isOptionalText(p.note, 120) ? 'note' : null;
     case OP.EXPENSE_REVERSE:
       if (!isId(p.expense?.deviceId)) return 'expense.deviceId';
       return isQty(p.expense.seq) ? null : 'expense.seq';
+    case OP.MONEY_MOVE:
+      if (!MONEY_PLACES.includes(p.from)) return 'from';
+      if (!MONEY_PLACES.includes(p.to) || p.to === p.from) return 'to';
+      if (!(isPaisa(p.amountPaisa) && p.amountPaisa > 0)) return 'amountPaisa';
+      return 'note' in p && !isOptionalText(p.note, 120) ? 'note' : null;
     case OP.SHOP_UPDATE: {
       const c = p.changes;
       if (c === null || typeof c !== 'object' || Array.isArray(c)) return 'changes';

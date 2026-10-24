@@ -11,7 +11,7 @@
 // Decoding restores operations that are identical to the originals, so validation, identity and
 // merging are unaffected.
 
-const TYPES = ['product.create', 'product.update', 'product.deactivate', 'stock.receipt', 'stock.loss', 'sale.record', 'sale.reverse', 'shop.update', 'expense.record', 'expense.reverse'];
+const TYPES = ['product.create', 'product.update', 'product.deactivate', 'stock.receipt', 'stock.loss', 'sale.record', 'sale.reverse', 'shop.update', 'expense.record', 'expense.reverse', 'money.move'];
 // New types are only ever appended, so codes already on the wire keep their meaning.
 const TYPE_CODE = Object.fromEntries(TYPES.map((t, i) => [t, i]));
 

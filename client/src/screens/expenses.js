@@ -25,6 +25,8 @@ export function mount(root, ctx) {
         <input id="ex-amount" name="amount" inputmode="decimal" required placeholder="e.g. 500" />
         <label for="ex-category">For</label>
         <select id="ex-category" name="category">${EXPENSE_CATEGORIES.map((c) => `<option value="${c}">${LABELS[c]}</option>`).join('')}</select>
+        <label for="ex-paid">Paid from</label>
+        <select id="ex-paid" name="paidFrom"><option value="cash">Cash drawer</option><option value="mobile">bKash / Nagad</option><option value="petty">Petty cash</option></select>
         <label for="ex-note">Note <span class="muted small">(optional)</span></label>
         <input id="ex-note" name="note" maxlength="120" placeholder="e.g. Rickshaw to the wholesale market" />
         <p class="error-text" id="ex-error" hidden></p>
@@ -65,7 +67,7 @@ export function mount(root, ctx) {
       return;
     }
     const note = data.note.trim();
-    await store.record(OP.EXPENSE_RECORD, { amountPaisa, category: data.category, ...(note ? { note } : {}) });
+    await store.record(OP.EXPENSE_RECORD, { amountPaisa, category: data.category, paidFrom: data.paidFrom, ...(note ? { note } : {}) });
     toast(`Expense saved · ${taka(amountPaisa)}`, { success: true });
     day = todayString();
     draw();

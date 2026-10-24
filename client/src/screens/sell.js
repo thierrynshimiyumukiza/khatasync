@@ -5,13 +5,14 @@ import { listProducts, OP, parseTaka, isCounted, averageCost } from '@khatasync/
 import { esc, taka, toast, inputDialog, productBadge, haptic, icon, unitWord, clockTime } from '../ui.js';
 import { dayTotals } from '../stats.js';
 
-const state = { lines: [], active: -1, keypadFresh: true, query: '', open: false };
+const state = { lines: [], active: -1, keypadFresh: true, query: '', open: false, payment: 'cash' };
 
 function reset() {
   state.lines = [];
   state.active = -1;
   state.keypadFresh = true;
   state.open = false;
+  state.payment = 'cash';
 }
 
 /** How many times each product has been sold, so the most-sold appear first. */
@@ -95,7 +96,7 @@ export function mount(root, ctx) {
       <div class="sheet-peek">
         <button type="button" class="sheet-toggle" data-sheet aria-expanded="${state.open}" aria-label="${state.open ? 'Hide' : 'Show'} sale details">
           <span class="sheet-handle" aria-hidden="true"></span>
-          <span class="sheet-sum"><b>${taka(total())}</b><span class="small muted">${items()} item${items() === 1 ? '' : 's'} · ${state.open ? 'hide details' : 'change quantities'}</span></span>
+          <span class="sheet-sum"><b>${taka(total())}</b><span class="small muted">${items()} item${items() === 1 ? '' : 's'}${state.payment === 'mobile' ? ' · bKash/Nagad' : ''} · ${state.open ? 'hide details' : 'change quantities'}</span></span>
         </button>
         <button type="button" class="sheet-confirm" data-confirm ${canConfirm() ? '' : 'disabled'}>Confirm</button>
       </div>
@@ -133,6 +134,9 @@ export function mount(root, ctx) {
                </div>`
             : ''
         }
+        <div class="segmented pay-choice" role="radiogroup" aria-label="Paid with">${[['cash', 'Cash'], ['mobile', 'bKash / Nagad']]
+          .map(([v, label]) => `<button type="button" role="radio" aria-checked="${state.payment === v}" class="${state.payment === v ? 'on' : ''}" data-pay="${v}">${label}</button>`)
+          .join('')}</div>
         <div class="actions"><button type="button" class="secondary" data-cancel>Clear</button><button type="button" data-confirm ${canConfirm() ? '' : 'disabled'}>Confirm sale · ${taka(total())}</button></div>
       </div>`;
   }
@@ -256,6 +260,7 @@ export function mount(root, ctx) {
       }
       state.keypadFresh = true;
     }
+    if (t.dataset.pay) state.payment = t.dataset.pay;
     if (t.dataset.chip) {
       state.lines[state.active].qty = Number(t.dataset.chip);
       state.keypadFresh = true;
@@ -295,6 +300,7 @@ export function mount(root, ctx) {
       try {
         const op = await ctx.store.record(OP.SALE_RECORD, {
           lines: state.lines.map((l) => ({ productId: l.productId, qty: l.qty, pricePaisa: l.pricePaisa, costPaisa: averageCost(ctx.store.replica.ledger, l.productId) })),
+          payment: state.payment,
         });
         reset();
         haptic(30);

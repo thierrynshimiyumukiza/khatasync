@@ -66,17 +66,17 @@ export function mount(root, ctx) {
         </section>
         <section class="card profit-card">
           <h2 class="card-title">${icon('wallet')} Profit</h2>
-          <div class="stat"><span class="muted">Sales</span><b>${taka(profit.revenuePaisa)}</b></div>
+          <div class="stat"><span class="muted">Sales (less returns)</span><b>${taka(profit.revenuePaisa)}</b></div>
           <div class="stat"><span class="muted">− What the goods cost you</span><b>${taka(profit.cogsPaisa)}</b></div>
           <div class="stat"><span class="muted">= Gross profit</span><b>${taka(profit.grossPaisa)}</b></div>
-          <div class="stat"><span class="muted">− Expenses</span><b>${taka(profit.expensesPaisa)}</b></div>
+          <div class="stat"><span class="muted">− Expenses and stock losses</span><b>${taka(profit.expensesPaisa)}</b></div>
           <div class="stat"><span class="muted"><b>= Profit</b></span><span class="value ${profit.netPaisa < 0 ? 'negative' : ''}">${taka(profit.netPaisa)}</span></div>
           ${
             profit.uncostedQty
               ? `<p class="small muted">${profit.uncostedQty} item${profit.uncostedQty === 1 ? '' : 's'} sold had no buying price, so their cost is not included. Add what you paid when stock arrives.</p>`
               : ''
           }
-          <div class="actions"><a class="btn secondary" href="#/expenses">Expenses</a></div>
+          <div class="actions"><a class="btn secondary" href="#/expenses">Expenses</a><a class="btn secondary" href="#/books">Books</a></div>
         </section>
         <section class="card">
           <h2 class="card-title">${icon('chart')} Last 7 days</h2>

@@ -28,6 +28,8 @@ export function mount(root, ctx) {
                 view.kind === 'receipt'
                   ? `<label for="sf-cost">What you paid for all of it (taka) <span class="muted small">(optional)</span></label>
                      <input id="sf-cost" name="cost" inputmode="decimal" placeholder="e.g. 750" />
+                     <label for="sf-paid">Paid with</label>
+                     <select id="sf-paid" name="paidFrom"><option value="cash">Cash from the drawer</option><option value="mobile">bKash / Nagad</option></select>
                      <div class="hint">Used to work out your profit.${
                        averageCost(ctx.store.replica.ledger, selected.productId) === null
                          ? ''
@@ -94,7 +96,7 @@ export function mount(root, ctx) {
       err.textContent = 'Enter what you paid like 750 or 749.50, or leave it empty.';
       return;
     }
-    if (view.kind === 'receipt') await ctx.store.record(OP.STOCK_RECEIPT, { productId: view.productId, qty, ...(costPaisa !== undefined ? { costPaisa } : {}) });
+    if (view.kind === 'receipt') await ctx.store.record(OP.STOCK_RECEIPT, { productId: view.productId, qty, ...(costPaisa !== undefined ? { costPaisa, paidFrom: data.paidFrom === 'mobile' ? 'mobile' : 'cash' } : {}) });
     else await ctx.store.record(OP.STOCK_LOSS, { productId: view.productId, qty, reason: data.reason });
     toast('Stock updated');
     Object.assign(view, { productId: null, kind: null });
