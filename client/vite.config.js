@@ -11,6 +11,19 @@ const listFiles = (dir) =>
     .filter((d) => d.isFile())
     .map((d) => path.relative(dir, path.join(d.parentPath ?? d.path, d.name)).replaceAll('\\', '/'));
 
+/**
+ * The app's base rules (phone width) must load before its wide-screen rules, or laptops get the
+ * phone layout. Stylesheets shared between pages can be split into files in another order, so
+ * the built app page is checked: the build fails instead of shipping a broken layout.
+ */
+function checkStylesheetOrder(outDir) {
+  const html = readFileSync(path.join(outDir, 'app', 'index.html'), 'utf8');
+  const sheets = [...html.matchAll(/<link rel="stylesheet"[^>]*href="\/([^"]+)"/g)].map((m) => readFileSync(path.join(outDir, m[1]), 'utf8'));
+  const base = sheets.findIndex((css) => /\.app\{[^}]*max-width:560px/.test(css));
+  const wide = sheets.findIndex((css) => css.includes('.app.with-nav'));
+  if (base === -1 || wide === -1 || base > wide) throw new Error('app stylesheets load in the wrong order: wide-screen rules would be overridden');
+}
+
 // Writes dist/sw.js with the exact list of built files to cache. Hand-written instead of a
 // plugin library so the service worker stays small and easy to explain.
 //
@@ -23,6 +36,7 @@ function serviceWorker() {
     apply: 'build',
     writeBundle(options) {
       const outDir = options.dir;
+      checkStylesheetOrder(outDir);
       const built = listFiles(outDir).filter((f) => f !== 'sw.js' && !f.endsWith('.html'));
       // './' is the landing page, 'app/' the app and 'shop.html' the customer catalogue; all open offline.
       const files = ['./', 'app/', 'shop.html', ...built].sort();

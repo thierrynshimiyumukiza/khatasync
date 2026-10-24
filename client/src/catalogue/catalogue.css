@@ -1,3 +1,6 @@
+/* The app's colours and components are included here, not imported from JS: a stylesheet shared
+   between pages becomes a separate file that can load after the app's own rules and override them. */
+@import '../style.css';
 /* Customer catalogue page. Builds on the app's tokens and components (style.css). */
 body { background: var(--bg); }
 .cat { max-width: 40rem; margin: 0 auto; padding: 1rem 1rem 7rem; }

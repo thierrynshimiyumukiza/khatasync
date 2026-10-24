@@ -4,7 +4,6 @@
 // once opened, offline. If the shop put its catalogue online, fresh prices and photos are fetched
 // when there is a connection. The order itself travels as a WhatsApp message whose link opens
 // the shop's KhataSync app; nothing here talks to the shop's records.
-import '../style.css';
 import './catalogue.css';
 import { keepNgrokUpdatesWorking } from '../ngrok.js';
 import { decodeCatalogue, newOrderId, orderMessage, whatsappLink, takaText, waNumber } from '../orders.js';
