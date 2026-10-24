@@ -59,6 +59,20 @@ describe('HTTP API (SRS Table 6.2)', () => {
     expect(list.map((d) => d.label)).toEqual(['Owner phone', 'Staff phone', 'Tablet']);
   });
 
+  it('behind a free ngrok address, API answers set the cookie that lets app updates through', async () => {
+    const { request } = await import('node:http');
+    const headers = await new Promise((resolve, reject) => {
+      const req = request(`${base}/api/health`, { headers: { host: 'shop-x.ngrok-free.dev' } }, (res) => {
+        res.resume();
+        resolve(res.headers);
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    expect(headers['set-cookie'][0]).toMatch(/^abuse_interstitial=shop-x\.ngrok-free\.dev; Max-Age=31536000; Path=\/; .*Secure; SameSite=Lax/);
+    expect((await fetch(`${base}/api/health`)).headers.get('set-cookie')).toBeNull(); // not on other addresses
+  });
+
   it('returns clear errors for bad requests', async () => {
     const post = (p, body) => fetch(`${base}${p}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
     expect((await post('/api/shop', '{not json')).status).toBe(400);

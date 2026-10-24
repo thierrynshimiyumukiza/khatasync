@@ -35,6 +35,16 @@ export function createApp(relay, { staticDir } = {}) {
   app.disable('x-powered-by');
   app.use(express.json({ limit: '5mb' }));
 
+  // Free ngrok addresses show browsers a warning page until a cookie is set. The browser's own
+  // check for a new app version (fetching /sw.js) cannot send the header our requests use, so
+  // without the cookie phones never update. The app's requests do get through, so every API
+  // response sets that cookie; even an app version that knows nothing about this then updates.
+  app.use('/api', (req, res, next) => {
+    const host = [req.get('x-forwarded-host'), req.hostname].find((h) => /\.ngrok(-free)?\.(dev|app|io)$/.test(h ?? ''));
+    if (host) res.cookie('abuse_interstitial', host, { path: '/', maxAge: 365 * 86_400_000, secure: true, sameSite: 'lax' });
+    next();
+  });
+
   const handle = (fn) => async (req, res, next) => {
     try {
       res.json(await fn(req));
