@@ -142,6 +142,15 @@ export function productBadge(name, productId, { big = false } = {}) {
   return `<span class="badge${big ? ' big-badge' : ''}" style="--hue:${h % 360}" aria-hidden="true">${esc(initials)}</span>`;
 }
 
+/** Small tags after a sale: its WhatsApp order, and why it no longer counts (reversed or accepted twice). */
+export function saleTags(s) {
+  let out = '';
+  if (s.orderId) out += ` · <span class="tag">order #${esc(s.orderId)}</span>`;
+  if (s.duplicate) out += ' · <span class="tag warn">accepted twice, not counted</span>';
+  else if (s.reversedBy) out += ' · <span class="tag grey">reversed</span>';
+  return out;
+}
+
 /** A round photo (owner, logo) by identifier, or an icon in its place. */
 export function avatar(photoId, fallbackIcon, { big = false, square = false, label = '' } = {}) {
   const src = photoById(photoId);
@@ -305,6 +314,11 @@ const ICONS = {
   qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
+  check: '<path d="M5 12l5 5 9-10"/>',
+  chat: '<path d="M4 20l1.4-4A8 8 0 1 1 8 19z"/><path d="M9 10h6M9 13h4"/>',
+  share: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  wallet: '<path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 7l3-3h11v3"/><circle cx="16.5" cy="13.5" r="1.2"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   back: '<path d="M15 6l-6 6 6 6"/>',
   forward: '<path d="M9 6l6 6-6 6"/>',

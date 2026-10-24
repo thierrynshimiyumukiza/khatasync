@@ -66,4 +66,18 @@ describe('HTTP API (SRS Table 6.2)', () => {
     expect((await fetch(`${base}/api/sync/clock`)).status).toBe(401);
     expect((await fetch(`${base}/api/nothing`)).status).toBe(404);
   });
+
+  it('serves a published catalogue to pages on any address, and only the catalogue', async () => {
+    const { shopId, shopCode } = await httpRegistration(base).createShop({ deviceId: 'cat1', label: 'Owner phone' });
+    const owner = httpTransport(base, { shopId, shopCode, deviceId: 'cat1' });
+    const { publicId } = await owner.putCatalogue({ shop: 'Rahim Store', wa: '8801712345678', products: [{ i: 'rice', n: 'Rice 1kg', u: 'pack', p: 9000 }] });
+    const pre = await fetch(`${base}/api/catalogue/${publicId}`, { method: 'OPTIONS' });
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get('access-control-allow-headers')).toContain('ngrok-skip-browser-warning');
+    const res = await fetch(`${base}/api/catalogue/${publicId}`);
+    expect(res.headers.get('access-control-allow-origin')).toBe('*');
+    expect(await res.json()).toMatchObject({ shop: 'Rahim Store', products: [{ n: 'Rice 1kg' }] });
+    // Nothing else is readable from other addresses.
+    expect((await fetch(`${base}/api/sync/clock`)).headers.get('access-control-allow-origin')).toBeNull();
+  });
 });

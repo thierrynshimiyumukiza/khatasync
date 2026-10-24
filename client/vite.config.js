@@ -16,8 +16,8 @@ function serviceWorker() {
       const publicFiles = readdirSync(path.join(here, 'public'), { recursive: true, withFileTypes: true })
         .filter((d) => d.isFile())
         .map((d) => path.relative(path.join(here, 'public'), path.join(d.parentPath ?? d.path, d.name)).replaceAll('\\', '/'));
-      // './' is the landing page and 'app/' the app; both must open offline.
-      const files = ['./', 'app/', ...Object.keys(bundle), ...publicFiles].sort();
+      // './' is the landing page, 'app/' the app and 'shop.html' the customer catalogue; all open offline.
+      const files = ['./', 'app/', 'shop.html', ...Object.keys(bundle), ...publicFiles].sort();
       const version = createHash('sha256').update(files.join('|')).update(JSON.stringify(Object.values(bundle).map((c) => c.code ?? c.source?.length ?? ''))).digest('hex').slice(0, 12);
       const source = readFileSync(path.join(here, 'src', 'sw-template.js'), 'utf8')
         .replace('__PRECACHE__', JSON.stringify(files))
@@ -36,7 +36,12 @@ export default defineConfig({
     emptyOutDir: true,
     target: 'es2022',
     rollupOptions: {
-      input: { landing: path.join(here, 'index.html'), app: path.join(here, 'app', 'index.html'), bench: path.join(here, 'bench.html') },
+      input: {
+        landing: path.join(here, 'index.html'),
+        app: path.join(here, 'app', 'index.html'),
+        bench: path.join(here, 'bench.html'),
+        shop: path.join(here, 'shop.html'), // customer catalogue for WhatsApp orders
+      },
     },
   },
   plugins: [serviceWorker()],

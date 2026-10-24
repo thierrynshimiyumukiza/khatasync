@@ -15,18 +15,33 @@ import { initPhotos, photoPlan, transferPhotos } from './photos.js';
 
 const SELF = 'self';
 
-/** Product, stock and sale keys touched by a set of operations, and whether the shop profile changed. */
+/**
+ * Product, stock and sale keys touched by a set of operations, and whether the shop profile,
+ * orders or expenses changed.
+ */
 function touchedKeys(ops, ledger) {
   const products = new Set();
   const sales = new Set();
   let shop = false;
+  let orders = false;
+  let expenses = false;
   for (const op of ops) {
     if (op.type === OP.SHOP_UPDATE) shop = true;
+    if (op.type === OP.EXPENSE_RECORD || op.type === OP.EXPENSE_REVERSE) expenses = true;
     const p = op.payload;
     if (p.productId) products.add(p.productId);
     if (op.type === OP.SALE_RECORD) {
       sales.add(opKey(op));
       for (const l of p.lines) products.add(l.productId);
+    }
+    if (op.type === OP.SALE_RECORD && p.orderId) {
+      // Another sale of the same order may have just become a duplicate and given its stock back.
+      orders = true;
+      for (const [key, s] of Object.entries(ledger.sales)) {
+        if (s.orderId !== p.orderId) continue;
+        sales.add(key);
+        for (const l of s.lines) products.add(l.productId);
+      }
     }
     if (op.type === OP.SALE_REVERSE) {
       const key = `${p.sale.deviceId}#${p.sale.seq}`;
@@ -34,7 +49,7 @@ function touchedKeys(ops, ledger) {
       for (const l of ledger.sales[key]?.lines ?? []) products.add(l.productId);
     }
   }
-  return { products, sales, shop };
+  return { products, sales, shop, orders, expenses };
 }
 
 function clockOfOps(ops) {
@@ -106,6 +121,7 @@ export class ShopStore {
       get(this.db, 'meta', 'server'),
       get(this.db, 'meta', 'shop'),
     ]);
+    const [ordersMeta, expensesMeta] = await Promise.all([get(this.db, 'meta', 'orders'), get(this.db, 'meta', 'expenses')]);
     this.deviceLabels = (await get(this.db, 'meta', 'devices'))?.labels ?? {};
     const clock = clockOfOps(ops); // the log is the source of truth (SRS 6.2.1)
     const strip = (rec, key) => {
@@ -117,6 +133,8 @@ export class ShopStore {
       stock: Object.fromEntries(stock.map((s) => [s.productId, strip(s, 'productId')])),
       sales: Object.fromEntries(sales.map((s) => [s.key, strip(s, 'key')])),
       shop: shopMeta?.shop ?? { fields: {} },
+      orders: ordersMeta?.orders ?? {},
+      expenses: expensesMeta?.expenses ?? {},
     };
     this.replica = Replica.restore({
       deviceId: this.device.deviceId,
@@ -206,9 +224,11 @@ export class ShopStore {
 
   async #persistDerived(ops) {
     const ledger = this.replica.ledger;
-    const { products, sales, shop } = touchedKeys(ops, ledger);
+    const { products, sales, shop, orders, expenses } = touchedKeys(ops, ledger);
     await transact(this.db, ['products', 'stock', 'sales', 'meta'], 'readwrite', (tx) => {
       if (shop) tx.objectStore('meta').put({ id: 'shop', shop: ledger.shop });
+      if (orders) tx.objectStore('meta').put({ id: 'orders', orders: ledger.orders });
+      if (expenses) tx.objectStore('meta').put({ id: 'expenses', expenses: ledger.expenses });
       for (const id of products) {
         if (ledger.products[id]) tx.objectStore('products').put(ledger.products[id]);
         if (ledger.stock[id]) tx.objectStore('stock').put({ productId: id, ...ledger.stock[id] });
@@ -226,6 +246,8 @@ export class ShopStore {
       for (const [productId, s] of Object.entries(ledger.stock)) tx.objectStore('stock').put({ productId, ...s });
       for (const [key, s] of Object.entries(ledger.sales)) tx.objectStore('sales').put({ key, ...s });
       tx.objectStore('meta').put({ id: 'shop', shop: ledger.shop });
+      tx.objectStore('meta').put({ id: 'orders', orders: ledger.orders ?? {} });
+      tx.objectStore('meta').put({ id: 'expenses', expenses: ledger.expenses ?? {} });
       tx.objectStore('meta').put({ id: 'derived', clock: { ...this.replica.clock } });
     });
   }
@@ -347,6 +369,14 @@ export class ShopStore {
 
   async removeDevice(deviceId) {
     return this.transport.removeDevice(deviceId);
+  }
+
+  /** Put the customer catalogue (with photos) online; owner phone only. Remembers its public id. */
+  async publishCatalogue(catalogue) {
+    if (!this.transport) throw new Error('This device is not registered to a shop yet.');
+    const result = await this.#reach(() => this.transport.putCatalogue(catalogue));
+    await this.setSetting('catalogueId', result.publicId);
+    return result;
   }
 
   /** Rebuild derived state from the log on request. */

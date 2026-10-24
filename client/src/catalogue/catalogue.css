@@ -1,0 +1,30 @@
+/* Customer catalogue page. Builds on the app's tokens and components (style.css). */
+body { background: var(--bg); }
+.cat { max-width: 40rem; margin: 0 auto; padding: 1rem 1rem 7rem; }
+.cat-head { display: flex; align-items: center; gap: .85rem; margin: .5rem 0 1rem; }
+.cat-head h1 { margin: 0; }
+.cat-head p { margin: .2rem 0 0; }
+.cat-logo { width: 3.4rem; height: 3.4rem; border-radius: 1rem; object-fit: cover; flex: none; }
+.cat-search { width: 100%; margin-bottom: .75rem; }
+.cat-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .5rem; }
+.cat-list li {
+  display: flex; align-items: center; gap: .75rem; padding: .65rem .75rem;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.cat-list li.in { border-color: var(--brand); }
+.cat-list .grow { flex: 1; min-width: 0; }
+.cat-list .name { font-weight: 650; overflow-wrap: anywhere; }
+.cat-list .secondary { min-width: 4.5rem; }
+.cat-me { margin-bottom: 1rem; }
+.cat-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: .75rem;
+  padding: .75rem max(1rem, calc((100vw - 40rem) / 2)) calc(.75rem + env(safe-area-inset-bottom));
+  background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(0, 0, 0, .08);
+}
+.cat-bar .grow { flex: 1; }
+.cat-bar b { font-size: 1.25rem; }
+.cat-bar button { min-height: 3rem; padding: 0 1.1rem; }
+.stepper { display: flex; align-items: center; gap: .3rem; }
+.stepper .icon-btn { min-width: 2.75rem; min-height: 2.75rem; padding: .3rem; border-radius: 10px; }
+.step-qty { min-width: 1.8rem; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; }
+.badge.photo { object-fit: cover; padding: 0; }

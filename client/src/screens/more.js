@@ -2,9 +2,11 @@
 export function render(ctx) {
   const items = [
     ['#/profile', 'Shop profile', ctx.store.device.isOwner ? 'Shop name, owner, logo and contact' : 'Shop name, owner and contact'],
-    ['#/stock', 'Stock', 'Stock arrivals and losses'],
+    ['#/orders', 'WhatsApp orders', 'Share your catalogue, read and sell customer orders'],
+    ['#/stock', 'Stock', 'Stock arrivals with what you paid, and losses'],
     ['#/sales', 'Sales', 'Sales by day, reverse a sale'],
-    ['#/reports', 'Reports', 'Daily summary, stock report, export'],
+    ['#/expenses', 'Expenses', 'Rent, electricity, transport and other costs'],
+    ['#/reports', 'Reports', 'Daily summary, profit, stock report, export'],
     ['#/usage', 'Data usage', 'Mobile data used by syncing'],
     ['#/devices', 'Devices', 'Add phones by QR code, remove phones'],
     ['#/settings', 'Settings', 'Dark mode and text size'],

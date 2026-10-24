@@ -52,6 +52,15 @@ CREATE TABLE IF NOT EXISTS photos (
   PRIMARY KEY (shop_id, photo_id)
 );
 
+-- The customer catalogue the owner publishes (products, prices, photos, WhatsApp number).
+-- Readable by anyone with its public id, so it never holds sales, stock or other private data.
+CREATE TABLE IF NOT EXISTS catalogues (
+  shop_id     TEXT PRIMARY KEY REFERENCES shops(shop_id),
+  public_id   TEXT NOT NULL UNIQUE,
+  data        TEXT NOT NULL,
+  updated_at  INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS sync_log (
   sync_id     INTEGER PRIMARY KEY AUTOINCREMENT,
   shop_id     TEXT NOT NULL,

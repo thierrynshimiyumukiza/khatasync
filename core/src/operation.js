@@ -17,7 +17,14 @@ export const OP = Object.freeze({
   SALE_RECORD: 'sale.record',
   SALE_REVERSE: 'sale.reverse',
   SHOP_UPDATE: 'shop.update',
+  EXPENSE_RECORD: 'expense.record',
+  EXPENSE_REVERSE: 'expense.reverse',
 });
+
+export const EXPENSE_CATEGORIES = Object.freeze(['rent', 'electricity', 'transport', 'wages', 'supplies', 'other']);
+
+/** Order numbers come from the customer's order message (for example a WhatsApp order). */
+export const ORDER_ID_PATTERN = /^[A-Z0-9]{4,12}$/;
 
 /** Shop profile fields, edited from the owner's phone. Photos are references to stored images. */
 export const SHOP_FIELDS = Object.freeze(['shopName', 'ownerName', 'phone', 'address', 'note', 'logo', 'ownerPhoto']);
@@ -59,6 +66,7 @@ export function createOperation({ deviceId, clock, type, payload, deviceTime }) 
 }
 
 // Computed fields (line and sale totals) are filled in here so callers cannot get them wrong.
+// A line may carry the unit cost the selling phone knew, so the sale's profit never changes later.
 function normalizePayload(type, payload) {
   if (type !== OP.SALE_RECORD || !Array.isArray(payload?.lines)) return payload;
   const lines = payload.lines.map((l) => ({
@@ -66,8 +74,12 @@ function normalizePayload(type, payload) {
     qty: l.qty,
     pricePaisa: l.pricePaisa,
     lineTotalPaisa: l.qty * l.pricePaisa,
+    ...(l.costPaisa !== undefined && l.costPaisa !== null ? { costPaisa: l.costPaisa } : {}),
   }));
-  return { lines, totalPaisa: lines.reduce((sum, l) => sum + l.lineTotalPaisa, 0) };
+  const out = { lines, totalPaisa: lines.reduce((sum, l) => sum + l.lineTotalPaisa, 0) };
+  if (payload.orderId) out.orderId = payload.orderId;
+  if (payload.customer) out.customer = payload.customer;
+  return out;
 }
 
 const isId = (v) => typeof v === 'string' && ID_PATTERN.test(v);
@@ -105,6 +117,7 @@ function validatePayload(type, p) {
       if (!isPaisa(p.pricePaisa)) return 'pricePaisa';
       if (!(Number.isSafeInteger(p.openingQty) && p.openingQty >= 0)) return 'openingQty';
       if ('photo' in p && !isPhotoRef(p.photo)) return 'photo';
+      if ('unitCostPaisa' in p && !isPaisa(p.unitCostPaisa)) return 'unitCostPaisa';
       return null;
     case OP.PRODUCT_UPDATE: {
       if (!isId(p.productId)) return 'productId';
@@ -126,7 +139,9 @@ function validatePayload(type, p) {
       return isId(p.productId) ? null : 'productId';
     case OP.STOCK_RECEIPT:
       if (!isId(p.productId)) return 'productId';
-      return isQty(p.qty) ? null : 'qty';
+      if (!isQty(p.qty)) return 'qty';
+      // Optional: what the whole delivery cost, for the average cost and profit.
+      return 'costPaisa' in p && !isPaisa(p.costPaisa) ? 'costPaisa' : null;
     case OP.STOCK_LOSS:
       if (!isId(p.productId)) return 'productId';
       if (!isQty(p.qty)) return 'qty';
@@ -139,13 +154,23 @@ function validatePayload(type, p) {
         if (!isQty(l.qty)) return 'lines.qty';
         if (!isPaisa(l.pricePaisa)) return 'lines.pricePaisa';
         if (l.lineTotalPaisa !== l.qty * l.pricePaisa) return 'lines.lineTotalPaisa';
+        if ('costPaisa' in l && !isPaisa(l.costPaisa)) return 'lines.costPaisa';
         total += l.lineTotalPaisa;
       }
+      if ('orderId' in p && !(typeof p.orderId === 'string' && ORDER_ID_PATTERN.test(p.orderId))) return 'orderId';
+      if ('customer' in p && !isText(p.customer, 60)) return 'customer';
       return p.totalPaisa === total ? null : 'totalPaisa';
     }
     case OP.SALE_REVERSE:
       if (!isId(p.sale?.deviceId)) return 'sale.deviceId';
       return isQty(p.sale.seq) ? null : 'sale.seq';
+    case OP.EXPENSE_RECORD:
+      if (!(isPaisa(p.amountPaisa) && p.amountPaisa > 0)) return 'amountPaisa';
+      if (!EXPENSE_CATEGORIES.includes(p.category)) return 'category';
+      return 'note' in p && !isOptionalText(p.note, 120) ? 'note' : null;
+    case OP.EXPENSE_REVERSE:
+      if (!isId(p.expense?.deviceId)) return 'expense.deviceId';
+      return isQty(p.expense.seq) ? null : 'expense.seq';
     case OP.SHOP_UPDATE: {
       const c = p.changes;
       if (c === null || typeof c !== 'object' || Array.isArray(c)) return 'changes';

@@ -37,23 +37,32 @@ export function runHistory(actions, deviceCount = 3) {
         openingQty: b % 15,
       });
     } else if (kind === 1) {
-      r.record(OP.STOCK_RECEIPT, { productId: pick(products, a), qty: 1 + (b % 10) });
+      // Half of the deliveries have a known cost.
+      r.record(OP.STOCK_RECEIPT, { productId: pick(products, a), qty: 1 + (b % 10), ...(a % 2 ? {} : { costPaisa: (b % 50) * 100 }) });
     } else if (kind === 2) {
       r.record(OP.STOCK_LOSS, { productId: pick(products, a), qty: 1 + (b % 3), reason: 'damaged' });
     } else if (kind === 3) {
+      // Some sales come from customer orders drawn from a small pool, so phones often turn the
+      // same order into a sale concurrently.
       r.record(OP.SALE_RECORD, {
-        lines: [{ productId: pick(products, a), qty: 1 + (b % 8), pricePaisa: 100 + (b % 20) * 5 }],
+        lines: [{ productId: pick(products, a), qty: 1 + (b % 8), pricePaisa: 100 + (b % 20) * 5, costPaisa: (a % 30) * 5 }],
+        ...(b % 3 === 0 ? { orderId: `ORD${a % 3}` } : {}),
       });
     } else if (kind === 4) {
       r.record(OP.PRODUCT_UPDATE, { productId: pick(products, a), changes: { pricePaisa: 100 + (b % 90) * 10 } });
     } else if (kind === 5) {
+      const expenses = Object.keys(r.ledger.expenses ?? {});
       const sales = Object.keys(r.ledger.sales);
-      if (sales.length > 0) {
+      if (b % 4 === 0 && expenses.length > 0) {
+        const [deviceId, seq] = pick(expenses, a).split('#');
+        r.record(OP.EXPENSE_REVERSE, { expense: { deviceId, seq: Number(seq) } });
+      } else if (sales.length > 0) {
         const [deviceId, seq] = pick(sales, a).split('#');
         r.record(OP.SALE_REVERSE, { sale: { deviceId, seq: Number(seq) } });
       }
     } else if (kind === 6) {
-      r.record(OP.PRODUCT_DEACTIVATE, { productId: pick(products, a) });
+      if (b % 2) r.record(OP.EXPENSE_RECORD, { amountPaisa: 100 + (a % 40) * 50, category: 'transport' });
+      else r.record(OP.PRODUCT_DEACTIVATE, { productId: pick(products, a) });
     } else {
       // Direct exchange of a random prefix of what the other side is missing.
       const other = devices[(device + 1 + (a % (deviceCount - 1))) % deviceCount];
@@ -92,9 +101,15 @@ export function expectedStock(ops) {
     if (op.type === OP.SALE_RECORD) for (const l of p.lines) add(l.productId, -l.qty);
     if (op.type === OP.SALE_REVERSE) reversed.add(`${p.sale.deviceId}#${p.sale.seq}`);
   }
-  for (const key of reversed) {
-    const sale = sales.get(key);
-    if (sale) for (const l of sale.payload.lines) add(l.productId, l.qty);
+  // One sale per order: the smallest key of each order counts; the others give their stock back.
+  const winners = new Map();
+  for (const [key, op] of sales) {
+    const id = op.payload.orderId;
+    if (id && (!winners.has(id) || key < winners.get(id))) winners.set(id, key);
+  }
+  for (const [key, op] of sales) {
+    const duplicate = op.payload.orderId && winners.get(op.payload.orderId) !== key;
+    if (reversed.has(key) || duplicate) for (const l of op.payload.lines) add(l.productId, l.qty);
   }
   return stock;
 }

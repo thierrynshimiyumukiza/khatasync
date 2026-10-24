@@ -86,6 +86,21 @@ export function createApp(relay, { staticDir } = {}) {
   app.put('/api/photos/:photoId', handle(async (req) => relay.putPhoto(authFrom(req), req.params.photoId, req.body?.data)));
   app.get('/api/photos/:photoId', handle(async (req) => relay.getPhoto(authFrom(req), req.params.photoId)));
 
+  // Customer catalogue: the owner publishes it; customers read it from any address, because the
+  // catalogue page may be hosted elsewhere (static hosting) and still fetch fresh prices and photos.
+  app.put('/api/catalogue', handle(async (req) => relay.putCatalogue(authFrom(req), req.body?.catalogue)));
+  const publicCors = (_req, res, next) => {
+    res.set({
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': 'ngrok-skip-browser-warning',
+      'access-control-allow-methods': 'GET',
+      'cache-control': 'no-cache',
+    });
+    next();
+  };
+  app.options('/api/catalogue/:publicId', publicCors, (_req, res) => res.sendStatus(204));
+  app.get('/api/catalogue/:publicId', publicCors, handle(async (req) => relay.getCatalogue(req.params.publicId)));
+
   // Device list and removal
   app.get('/api/devices', handle(async (req) => relay.listDevices(authFrom(req))));
   app.delete('/api/devices/:deviceId', handle(async (req) => {

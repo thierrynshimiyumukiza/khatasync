@@ -1,5 +1,5 @@
 // Products: add, edit and deactivate. Every change is an operation in the log.
-import { listProducts, OP, parseTaka, randomId } from '@khatasync/core';
+import { listProducts, OP, parseTaka, randomId, averageCost } from '@khatasync/core';
 import { esc, taka, toast, confirmDialog, productBadge, unitWord, icon, enableSwipe, photoPicker } from '../ui.js';
 import { productPhoto, shrinkImage, storePhoto } from '../photos.js';
 
@@ -28,7 +28,10 @@ function productForm(p) {
       ${
         isNew
           ? `<label for="pf-qty">Stock now</label>
-             <input id="pf-qty" name="qty" inputmode="numeric" pattern="[0-9]*" value="0" />`
+             <input id="pf-qty" name="qty" inputmode="numeric" pattern="[0-9]*" value="0" />
+             <label for="pf-cost">What you paid for one (taka) <span class="muted small">(optional)</span></label>
+             <input id="pf-cost" name="cost" inputmode="decimal" placeholder="e.g. 75" />
+             <div class="hint">Your buying price, used to work out profit. Later deliveries can have their own price in Stock.</div>`
           : ''
       }
       ${photoField(p)}
@@ -56,6 +59,13 @@ export function render(ctx) {
 export function mount(root, ctx) {
   const el = root.querySelector('#products-root');
   const all = () => listProducts(ctx.store.replica.ledger, { includeInactive: true });
+  // "· cost ৳75 · ৳15 profit each" when a buying price is known.
+  const costNote = (p) => {
+    const cost = averageCost(ctx.store.replica.ledger, p.productId);
+    if (cost === null) return '';
+    const margin = p.pricePaisa - cost;
+    return ` · cost ${taka(cost)} · <span class="${margin < 0 ? 'negative' : ''}">${taka(margin)} profit each</span>`;
+  };
 
   function draw() {
     const products = all().filter((p) => view.showInactive || p.active);
@@ -73,7 +83,7 @@ export function mount(root, ctx) {
                   (p) => `<li data-swipe="${esc(p.productId)}" data-swipe-label="Edit">
                     ${productBadge(p.name, p.productId)}
                     <div class="grow"><div class="name">${esc(p.name)} ${p.active ? '' : '<span class="tag grey">not sold</span>'}</div>
-                      <div class="small muted">${taka(p.pricePaisa)} per ${esc(unitWord(p.unit))}</div></div>
+                      <div class="small muted">${taka(p.pricePaisa)} per ${esc(unitWord(p.unit))}${costNote(p)}</div></div>
                     <div class="right ${p.qty < 0 ? 'negative' : ''}">${p.qty} ${esc(p.unit)}</div>
                     <button type="button" class="ghost" data-edit="${esc(p.productId)}">Edit</button>
                   </li>`,
@@ -162,8 +172,15 @@ export function mount(root, ctx) {
         const openingQty = Number(data.qty || 0);
         if (!Number.isSafeInteger(openingQty) || openingQty < 0) return fail('Stock must be a whole number, 0 or more.');
         const productId = randomId(12);
+        const cost = (data.cost ?? '').trim();
+        const unitCostPaisa = cost ? parseTaka(cost) : undefined;
+        if (unitCostPaisa === null) return fail('Enter what you paid like 75 or 74.50, or leave it empty.');
         const photo = view.pendingPhoto ? await storePhoto(ctx.store, view.pendingPhoto) : null;
-        await ctx.store.record(OP.PRODUCT_CREATE, { productId, name, unit, pricePaisa, openingQty, ...(photo ? { photo } : {}) });
+        await ctx.store.record(OP.PRODUCT_CREATE, {
+          productId, name, unit, pricePaisa, openingQty,
+          ...(photo ? { photo } : {}),
+          ...(unitCostPaisa !== undefined && openingQty > 0 ? { unitCostPaisa } : {}),
+        });
         toast(`${name} added`);
       } else {
         const p = all().find((x) => x.productId === view.editing);

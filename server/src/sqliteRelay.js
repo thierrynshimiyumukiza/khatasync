@@ -1,7 +1,7 @@
 // The relay contract (core/src/relay.js) backed by SQLite. Stores and forwards operations;
 // never modifies, reorders or merges them.
 
-import { RelayError, checkPhoto, acceptBatch, randomId, randomShopCode, vectorClock as vc, encodedSize, averageWireSize } from '@khatasync/core';
+import { RelayError, checkPhoto, checkCatalogue, acceptBatch, randomId, randomShopCode, vectorClock as vc, encodedSize, averageWireSize } from '@khatasync/core';
 import { transaction } from './db.js';
 
 const rowToOp = (r) => ({
@@ -36,6 +36,10 @@ export class SqliteRelay {
       opsAfter: q('SELECT * FROM operations WHERE shop_id = ? AND device_id = ? AND seq > ? ORDER BY seq'),
       insertPhoto: q('INSERT OR IGNORE INTO photos (shop_id, photo_id, data, size, uploaded_by, created_at) VALUES (?, ?, ?, ?, ?, ?)'),
       photo: q('SELECT data FROM photos WHERE shop_id = ? AND photo_id = ?'),
+      catalogueOf: q('SELECT public_id FROM catalogues WHERE shop_id = ?'),
+      putCatalogue: q(`INSERT INTO catalogues (shop_id, public_id, data, updated_at) VALUES (?, ?, ?, ?)
+        ON CONFLICT (shop_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`),
+      catalogue: q('SELECT data, updated_at FROM catalogues WHERE public_id = ?'),
       log: q('INSERT INTO sync_log (shop_id, device_id, kind, ops_pushed, ops_pulled, bytes_in, bytes_out, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
     };
   }
@@ -134,6 +138,24 @@ export class SqliteRelay {
     if (!row) throw new RelayError(404, 'no such photo');
     this.sql.log.run(auth.shopId, auth.deviceId, 'photo-out', 0, 0, 0, row.data.length, this.now());
     return { photoId, data: row.data };
+  }
+
+  /** The owner publishes the customer catalogue; it gets a public id that stays the same. */
+  async putCatalogue(auth, catalogue) {
+    const shop = this.#auth(auth);
+    if (auth.deviceId !== shop.owner_device_id) throw new RelayError(403, 'only the owner device can publish the catalogue');
+    const json = checkCatalogue(catalogue);
+    const publicId = this.sql.catalogueOf.get(auth.shopId)?.public_id ?? randomId(16);
+    const updatedAt = this.now();
+    this.sql.putCatalogue.run(auth.shopId, publicId, json, updatedAt);
+    return { publicId, updatedAt };
+  }
+
+  /** Public: anyone with the link can read a published catalogue. */
+  async getCatalogue(publicId) {
+    const row = this.sql.catalogue.get(String(publicId ?? ''));
+    if (!row) throw new RelayError(404, 'no such catalogue');
+    return { ...JSON.parse(row.data), updatedAt: row.updated_at };
   }
 
   async listDevices(auth) {

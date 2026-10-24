@@ -40,6 +40,36 @@ export function checkPhoto(photoId, data) {
   if (data.length > MAX_PHOTO_CHARS) throw new RelayError(413, 'photo is too large');
 }
 
+/** Largest published catalogue, as JSON characters (photos included). */
+export const MAX_CATALOGUE_CHARS = 4_000_000;
+
+/**
+ * Check a catalogue the owner publishes for customers: shop name, WhatsApp number, and products
+ * with name, unit, price and an optional photo. It is public, so nothing else may be in it.
+ */
+export function checkCatalogue(c) {
+  const bad = (msg) => new RelayError(400, `catalogue: ${msg}`);
+  if (c === null || typeof c !== 'object' || Array.isArray(c)) throw bad('must be an object');
+  const text = (v, max) => typeof v === 'string' && v.trim() !== '' && v.length <= max;
+  const image = (v) => v === undefined || v === null || (typeof v === 'string' && v.length <= MAX_PHOTO_CHARS && /^data:image\/(jpeg|png|webp);base64,/.test(v));
+  if (!text(c.shop, 60)) throw bad('shop name');
+  if (!(typeof c.wa === 'string' && /^\d{8,15}$/.test(c.wa))) throw bad('WhatsApp number');
+  if (!image(c.logo)) throw bad('logo');
+  if (!Array.isArray(c.products) || c.products.length > 500) throw bad('products');
+  for (const p of c.products) {
+    if (!(typeof p?.i === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(p.i))) throw bad('product id');
+    if (!text(p.n, 80) || !text(p.u, 30)) throw bad('product name or unit');
+    if (!(Number.isSafeInteger(p.p) && p.p >= 0)) throw bad('product price');
+    if (!image(p.img)) throw bad('product photo');
+  }
+  const allowed = new Set(['shop', 'wa', 'logo', 'products', 'note']);
+  if (Object.keys(c).some((k) => !allowed.has(k))) throw bad('unknown field');
+  if (c.note !== undefined && !(typeof c.note === 'string' && c.note.length <= 120)) throw bad('note');
+  const json = JSON.stringify(c);
+  if (json.length > MAX_CATALOGUE_CHARS) throw new RelayError(413, 'catalogue is too large');
+  return json;
+}
+
 /**
  * Accept a pushed batch into a store, keeping each device's sequence gap-free.
  * Shared by the memory relay and the SQLite server so both behave identically.
@@ -161,6 +191,23 @@ export class MemoryRelay {
     return { photoId, data };
   }
 
+  /** The owner publishes the customer catalogue; it gets a public id that stays the same. */
+  async putCatalogue(auth, catalogue) {
+    const { shop } = this.#auth(auth);
+    if (auth.deviceId !== shop.ownerDeviceId) throw new RelayError(403, 'only the owner device can publish the catalogue');
+    const json = checkCatalogue(catalogue);
+    shop.catalogue = { publicId: shop.catalogue?.publicId ?? randomId(16), json, updatedAt: this.now() };
+    return { publicId: shop.catalogue.publicId, updatedAt: shop.catalogue.updatedAt };
+  }
+
+  /** Public: anyone with the link can read a published catalogue. */
+  async getCatalogue(publicId) {
+    for (const shop of this.shops.values()) {
+      if (shop.catalogue?.publicId === publicId) return { ...JSON.parse(shop.catalogue.json), updatedAt: shop.catalogue.updatedAt };
+    }
+    throw new RelayError(404, 'no such catalogue');
+  }
+
   async listDevices(auth) {
     const { shop } = this.#auth(auth);
     return [...shop.devices.values()]
@@ -200,5 +247,6 @@ export function memoryTransport(relay, auth) {
     pull: (clock) => relay.pull(auth, clock),
     putPhoto: (photoId, data) => relay.putPhoto(auth, photoId, data),
     getPhoto: (photoId) => relay.getPhoto(auth, photoId),
+    putCatalogue: (catalogue) => relay.putCatalogue(auth, catalogue),
   };
 }

@@ -92,4 +92,18 @@ describe.each(Object.keys(relays))('relay contract: %s', (kind) => {
     const other = await relay.createShop({ deviceId: 'Z', label: 'Other shop' });
     await expect(relay.getPhoto({ ...other, deviceId: 'Z' }, id)).rejects.toMatchObject({ status: 404 });
   });
+
+  it('publishes the customer catalogue from the owner phone under a stable public id', async () => {
+    const { relay, auth } = await shop(['A', 'B']);
+    const catalogue = { shop: 'Rahim Store', wa: '8801712345678', products: [{ i: 'rice', n: 'Rice 1kg', u: 'pack', p: 9000 }] };
+    await expect(relay.putCatalogue(auth('B'), catalogue)).rejects.toMatchObject({ status: 403 }); // staff phone
+    const { publicId } = await relay.putCatalogue(auth('A'), catalogue);
+    expect(await relay.getCatalogue(publicId)).toMatchObject(catalogue); // public: no credentials
+    const again = await relay.putCatalogue(auth('A'), { ...catalogue, products: [] });
+    expect(again.publicId).toBe(publicId);
+    expect((await relay.getCatalogue(publicId)).products).toEqual([]);
+    await expect(relay.getCatalogue('nope')).rejects.toMatchObject({ status: 404 });
+    await expect(relay.putCatalogue(auth('A'), { ...catalogue, wa: '017' })).rejects.toMatchObject({ status: 400 });
+    await expect(relay.putCatalogue(auth('A'), { ...catalogue, sales: [] })).rejects.toMatchObject({ status: 400 }); // only public fields
+  });
 });

@@ -1,5 +1,5 @@
 // Figures for the dashboard and reports, computed from the ledger. Pure functions, easy to test.
-import { salesBetween, listProducts } from '@khatasync/core';
+import { salesBetween, listProducts, isCounted } from '@khatasync/core';
 
 export const LOW_STOCK_AT = 5; // a product with this many or fewer left counts as running low
 
@@ -44,7 +44,7 @@ export function lastDays(ledger, days = 7, now = Date.now()) {
 export function byHour(ledger, from, to) {
   const hours = Array(24).fill(0);
   for (const s of salesBetween(ledger, from, to).sales) {
-    if (s.reversedBy) continue;
+    if (!isCounted(s)) continue;
     hours[new Date(s.deviceTime).getHours()] += s.totalPaisa;
   }
   return hours;
@@ -55,7 +55,7 @@ export function productRanking(ledger, from, to) {
   const names = Object.fromEntries(listProducts(ledger, { includeInactive: true }).map((p) => [p.productId, p.name]));
   const rank = {};
   for (const s of salesBetween(ledger, from, to).sales) {
-    if (s.reversedBy) continue;
+    if (!isCounted(s)) continue;
     for (const l of s.lines) {
       const r = (rank[l.productId] ??= { productId: l.productId, name: names[l.productId] ?? '?', qty: 0, totalPaisa: 0 });
       r.qty += l.qty;

@@ -1,6 +1,6 @@
 // Home dashboard: how today is going, what needs attention, and what just happened.
-import { oversoldProducts, shopProfile } from '@khatasync/core';
-import { esc, taka, clockTime, deviceName, productBadge, icon, animateCounters, avatar } from '../ui.js';
+import { oversoldProducts, shopProfile, isCounted, profitBetween } from '@khatasync/core';
+import { esc, taka, clockTime, deviceName, productBadge, icon, animateCounters, avatar, saleTags } from '../ui.js';
 import { dayTotals, percentChange, lastDays, lowStock, recentSales, productRanking, greeting, LOW_STOCK_AT } from '../stats.js';
 import { sparkline, rankBars } from '../charts.js';
 
@@ -51,6 +51,18 @@ function header(store) {
       <h1>${esc(shop.shopName || store.device.label || 'KhataSync')}</h1>
     </a>
     ${nudge}`;
+}
+
+/** Today's profit, once costs are known. Says so when some items sold had no cost recorded. */
+function profitLine(ledger, from) {
+  const p = profitBetween(ledger, from, from + 86_400_000);
+  if (p.revenuePaisa === 0 && p.expensesPaisa === 0) return '';
+  if (p.cogsPaisa === 0 && p.uncostedQty > 0) {
+    return '<a class="small muted profit-line" href="#/stock">Add what you paid for stock to see your profit</a>';
+  }
+  return `<a class="profit-line" href="#/reports"><span class="muted small">Profit today</span> <b class="${p.netPaisa < 0 ? 'negative' : ''}">${taka(p.netPaisa)}</b>${
+    p.uncostedQty ? ' <span class="small muted">(some items have no cost)</span>' : ''
+  }</a>`;
 }
 
 function changeChip(today, yesterday) {
@@ -108,6 +120,7 @@ export function render(ctx) {
               <div class="muted small">Sales today</div>
               <div class="hero-value" data-countup="${today.totalPaisa}" data-format="taka">${taka(today.totalPaisa)}</div>
               ${changeChip(today.totalPaisa, yesterday.totalPaisa)}
+              ${profitLine(ledger, today.from)}
             </div>
             <div class="hero-spark">${sparkline(week.map((d) => d.totalPaisa), { label: 'Sales over the last 7 days' })}<div class="small muted">Last 7 days</div></div>
           </div>
@@ -130,8 +143,8 @@ export function render(ctx) {
                     return `<li class="${fresh.has(s.key) ? 'slide-in' : ''}">
                       ${productBadge(names[first.productId] ?? '?', first.productId)}
                       <div class="grow"><div class="name">${s.lines.map((l) => `${l.qty} × ${esc(names[l.productId] ?? '?')}`).join(', ')}</div>
-                        <div class="small muted">${clockTime(s.deviceTime)} · ${esc(deviceName(store, s.deviceId))}${s.reversedBy ? ' · <span class="tag grey">reversed</span>' : ''}</div></div>
-                      <div class="right">${s.reversedBy ? `<s class="muted">${taka(s.totalPaisa)}</s>` : `<b>${taka(s.totalPaisa)}</b>`}</div>
+                        <div class="small muted">${clockTime(s.deviceTime)} · ${esc(deviceName(store, s.deviceId))}${saleTags(s)}</div></div>
+                      <div class="right">${isCounted(s) ? `<b>${taka(s.totalPaisa)}</b>` : `<s class="muted">${taka(s.totalPaisa)}</s>`}</div>
                     </li>`;
                   })
                   .join('')}</ul>

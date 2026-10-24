@@ -1,7 +1,7 @@
 // Record sale. Tap products to add them; a bottom sheet shows the total with a one-tap Confirm.
 // Open the sheet to change quantities (− / + / quick chips / keypad) or the price for this sale.
 // The sale is shown as recorded only after it is stored on the phone; it can be undone for a few seconds.
-import { listProducts, OP, parseTaka } from '@khatasync/core';
+import { listProducts, OP, parseTaka, isCounted, averageCost } from '@khatasync/core';
 import { esc, taka, toast, inputDialog, productBadge, haptic, icon, unitWord, clockTime } from '../ui.js';
 import { dayTotals } from '../stats.js';
 
@@ -18,7 +18,7 @@ function reset() {
 function popularity(ledger) {
   const count = {};
   for (const sale of Object.values(ledger.sales)) {
-    if (sale.reversedBy) continue;
+    if (!isCounted(sale)) continue;
     for (const l of sale.lines) count[l.productId] = (count[l.productId] ?? 0) + 1;
   }
   return count;
@@ -173,7 +173,7 @@ export function mount(root, ctx) {
     if (!p) return;
     const today = dayTotals(ledger);
     const last = Object.values(ledger.sales)
-      .filter((s) => !s.reversedBy && s.lines.some((l) => l.productId === id))
+      .filter((s) => isCounted(s) && s.lines.some((l) => l.productId === id))
       .sort((a, b) => b.deviceTime - a.deviceTime)[0];
     const overlay = document.createElement('div');
     overlay.className = 'overlay';
@@ -294,7 +294,7 @@ export function mount(root, ctx) {
       for (const b of el.querySelectorAll('[data-confirm]')) b.disabled = true;
       try {
         const op = await ctx.store.record(OP.SALE_RECORD, {
-          lines: state.lines.map((l) => ({ productId: l.productId, qty: l.qty, pricePaisa: l.pricePaisa })),
+          lines: state.lines.map((l) => ({ productId: l.productId, qty: l.qty, pricePaisa: l.pricePaisa, costPaisa: averageCost(ctx.store.replica.ledger, l.productId) })),
         });
         reset();
         haptic(30);

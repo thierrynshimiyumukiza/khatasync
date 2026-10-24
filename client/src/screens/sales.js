@@ -1,6 +1,6 @@
 // Sales of a day with the phone that recorded each one, and reversal.
-import { salesBetween, OP } from '@khatasync/core';
-import { esc, taka, clockTime, dayRange, todayString, deviceName, confirmDialog, toast, dayPicker, bindDayPicker, productBadge, enableSwipe } from '../ui.js';
+import { salesBetween, OP, isCounted } from '@khatasync/core';
+import { esc, taka, clockTime, dayRange, todayString, deviceName, confirmDialog, toast, dayPicker, bindDayPicker, productBadge, enableSwipe, saleTags } from '../ui.js';
 
 let selectedDay = null;
 
@@ -21,7 +21,7 @@ export function mount(root, ctx) {
       ${dayPicker('sales-day', selectedDay)}
       <div class="card" style="margin-top:12px">
         <div class="stat"><span class="muted">${day.count} sale${day.count === 1 ? '' : 's'}</span><span class="value">${taka(day.totalPaisa)}</span></div>
-        ${day.sales.length > day.count ? `<div class="small muted">${day.sales.length - day.count} reversed sale(s) not counted</div>` : ''}
+        ${day.sales.length > day.count ? `<div class="small muted">${day.sales.length - day.count} reversed or duplicate sale(s) not counted</div>` : ''}
       </div>
       <div class="card">
         ${
@@ -30,15 +30,14 @@ export function mount(root, ctx) {
             : `<ul class="list">${[...day.sales]
                 .reverse()
                 .map(
-                  (s) => `<li ${s.reversedBy ? '' : `data-swipe="${esc(s.key)}" data-swipe-label="Reverse"`}>
+                  (s) => `<li ${isCounted(s) ? `data-swipe="${esc(s.key)}" data-swipe-label="Reverse"` : ''}>
                     ${productBadge(names[s.lines[0].productId] ?? '?', s.lines[0].productId)}
                     <div class="grow">
                       <div class="name">${s.lines.map((l) => `${l.qty} × ${esc(names[l.productId])}`).join(', ')}</div>
-                      <div class="small muted">${clockTime(s.deviceTime)} · ${esc(deviceName(ctx.store, s.deviceId))}
-                        ${s.reversedBy ? ' · <span class="tag grey">reversed</span>' : ''}</div>
+                      <div class="small muted">${clockTime(s.deviceTime)} · ${esc(deviceName(ctx.store, s.deviceId))}${saleTags(s)}</div>
                     </div>
-                    <div class="right">${s.reversedBy ? `<s class="muted">${taka(s.totalPaisa)}</s>` : `<b>${taka(s.totalPaisa)}</b>`}</div>
-                    ${s.reversedBy ? '' : `<button type="button" class="ghost" data-reverse="${esc(s.key)}">Reverse</button>`}
+                    <div class="right">${isCounted(s) ? `<b>${taka(s.totalPaisa)}</b>` : `<s class="muted">${taka(s.totalPaisa)}</s>`}</div>
+                    ${isCounted(s) ? `<button type="button" class="ghost" data-reverse="${esc(s.key)}">Reverse</button>` : ''}
                   </li>`,
                 )
                 .join('')}</ul>`
@@ -53,7 +52,7 @@ export function mount(root, ctx) {
 
   async function reverse(key) {
     const sale = ctx.store.replica.ledger.sales[key];
-    if (!sale || sale.reversedBy) return;
+    if (!sale || !isCounted(sale)) return;
     const ok = await confirmDialog({
       title: 'Reverse this sale?',
       message: `The sale of ${taka(sale.totalPaisa)} will no longer count in totals and its items go back into stock. The original sale stays in the records, marked as reversed.`,

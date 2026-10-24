@@ -1,6 +1,6 @@
 // Stock: record arrivals and losses; negative stock is highlighted.
-import { listProducts, OP, LOSS_REASONS } from '@khatasync/core';
-import { esc, toast, productBadge } from '../ui.js';
+import { listProducts, OP, LOSS_REASONS, averageCost, parseTaka } from '@khatasync/core';
+import { esc, toast, productBadge, taka, unitWord } from '../ui.js';
 import { oversoldBanner } from './home.js';
 
 const view = { productId: null, kind: null };
@@ -24,6 +24,17 @@ export function mount(root, ctx) {
               <h2 style="margin-top:0">${view.kind === 'receipt' ? 'Stock arrived' : 'Stock lost or damaged'}: ${esc(selected.name)}</h2>
               <label for="sf-qty">Quantity (${esc(selected.unit)})</label>
               <input id="sf-qty" name="qty" inputmode="numeric" pattern="[0-9]*" required />
+              ${
+                view.kind === 'receipt'
+                  ? `<label for="sf-cost">What you paid for all of it (taka) <span class="muted small">(optional)</span></label>
+                     <input id="sf-cost" name="cost" inputmode="decimal" placeholder="e.g. 750" />
+                     <div class="hint">Used to work out your profit.${
+                       averageCost(ctx.store.replica.ledger, selected.productId) === null
+                         ? ''
+                         : ` Average cost so far: ${taka(averageCost(ctx.store.replica.ledger, selected.productId))} per ${esc(unitWord(selected.unit))}.`
+                     }</div>`
+                  : ''
+              }
               ${
                 view.kind === 'loss'
                   ? `<label for="sf-reason">Reason</label>
@@ -75,7 +86,15 @@ export function mount(root, ctx) {
       err.textContent = 'Enter a whole number greater than 0.';
       return;
     }
-    if (view.kind === 'receipt') await ctx.store.record(OP.STOCK_RECEIPT, { productId: view.productId, qty });
+    const cost = (data.cost ?? '').trim();
+    const costPaisa = cost ? parseTaka(cost) : undefined;
+    if (costPaisa === null) {
+      const err = el.querySelector('#sf-error');
+      err.hidden = false;
+      err.textContent = 'Enter what you paid like 750 or 749.50, or leave it empty.';
+      return;
+    }
+    if (view.kind === 'receipt') await ctx.store.record(OP.STOCK_RECEIPT, { productId: view.productId, qty, ...(costPaisa !== undefined ? { costPaisa } : {}) });
     else await ctx.store.record(OP.STOCK_LOSS, { productId: view.productId, qty, reason: data.reason });
     toast('Stock updated');
     Object.assign(view, { productId: null, kind: null });

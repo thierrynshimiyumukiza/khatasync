@@ -21,8 +21,11 @@ import * as lab from './screens/lab.js';
 import * as settings from './screens/settings.js';
 import * as tour from './screens/tour.js';
 import * as profile from './screens/profile.js';
+import * as order from './screens/order.js';
+import * as orders from './screens/orders.js';
+import * as expenses from './screens/expenses.js';
 
-const SCREENS = { setup, home, sell, products, stock, sales, sync, usage, devices, reports, more, inspector, lab, settings, tour, profile };
+const SCREENS = { setup, home, sell, products, stock, sales, sync, usage, devices, reports, more, inspector, lab, settings, tour, profile, order, orders, expenses };
 // Bottom bar: Sell sits in the middle as a raised button.
 const TABS = [
   ['home', 'Home', 'home'],
@@ -37,7 +40,7 @@ const SIDE_EXTRA = [
   ['sales', 'Sales', 'receipt'],
   ['reports', 'Reports', 'chart'],
 ];
-const UNDER_MORE = new Set(['stock', 'sales', 'usage', 'devices', 'reports', 'inspector', 'lab', 'settings', 'profile']);
+const UNDER_MORE = new Set(['stock', 'sales', 'usage', 'devices', 'reports', 'inspector', 'lab', 'settings', 'profile', 'order', 'orders', 'expenses']);
 // Screens with no unsaved input, safe to redraw whenever the shop data or connection changes.
 const LIVE = new Set([home]);
 // Screens where pulling down starts a sync.
@@ -237,11 +240,23 @@ async function start() {
     });
     navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
   }
+  openSharedText();
   route();
   if (online) {
     await store.checkServer(); // one small request, so the status bar is accurate from the start
     autoSync();
   }
+}
+
+/**
+ * "Share to KhataSync" from WhatsApp: Android opens /app/?text=…&url=… (manifest share_target).
+ * The shared message is moved into the order screen and removed from the address bar.
+ */
+function openSharedText() {
+  const q = new URLSearchParams(location.search);
+  const text = [q.get('title'), q.get('text'), q.get('url')].filter(Boolean).join('\n').trim();
+  if (!text) return;
+  history.replaceState(null, '', `/app/#/order?${new URLSearchParams({ text })}`);
 }
 
 function showUpdateBanner() {

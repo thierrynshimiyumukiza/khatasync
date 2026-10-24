@@ -1,5 +1,5 @@
 // Reports: daily summary, stock report and export.
-import { salesBetween, listProducts, shopProfile } from '@khatasync/core';
+import { salesBetween, listProducts, shopProfile, profitBetween } from '@khatasync/core';
 import { esc, taka, dayRange, todayString, confirmDialog, toast, dayPicker, bindDayPicker, icon } from '../ui.js';
 import { lastDays, byHour, productRanking, slowMovers } from '../stats.js';
 import { barChart, rankBars } from '../charts.js';
@@ -16,10 +16,10 @@ function download(filename, text, type) {
 }
 
 function salesCsv(ledger, names) {
-  const rows = [['sale', 'device', 'time', 'product', 'qty', 'unit_price_taka', 'line_total_taka', 'reversed']];
+  const rows = [['sale', 'device', 'time', 'product', 'qty', 'unit_price_taka', 'line_total_taka', 'unit_cost_taka', 'order', 'reversed', 'duplicate']];
   for (const [key, s] of Object.entries(ledger.sales).sort((a, b) => a[1].deviceTime - b[1].deviceTime)) {
     for (const l of s.lines) {
-      rows.push([key, s.deviceId, new Date(s.deviceTime).toISOString(), names[l.productId] ?? l.productId, l.qty, (l.pricePaisa / 100).toFixed(2), (l.lineTotalPaisa / 100).toFixed(2), s.reversedBy ? 'yes' : 'no']);
+      rows.push([key, s.deviceId, new Date(s.deviceTime).toISOString(), names[l.productId] ?? l.productId, l.qty, (l.pricePaisa / 100).toFixed(2), (l.lineTotalPaisa / 100).toFixed(2), l.costPaisa === undefined ? '' : (l.costPaisa / 100).toFixed(2), s.orderId ?? '', s.reversedBy ? 'yes' : 'no', s.duplicate ? 'yes' : 'no']);
     }
   }
   return rows.map((r) => r.map((c) => (/[",\n]/.test(String(c)) ? `"${String(c).replaceAll('"', '""')}"` : c)).join(',')).join('\n');
@@ -39,6 +39,7 @@ export function mount(root, ctx) {
     const names = Object.fromEntries(products.map((p) => [p.productId, p.name]));
     const [from, to] = dayRange(day);
     const summary = salesBetween(ledger, from, to);
+    const profit = profitBetween(ledger, from, to);
     const sold = Object.entries(summary.qtyByProduct).sort((a, b) => b[1] - a[1]);
     const week = lastDays(ledger, 7, from + 12 * 3600_000);
     const hours = byHour(ledger, from, to);
@@ -62,6 +63,20 @@ export function mount(root, ctx) {
                  ${sold.map(([id, q]) => `<tr><td>${esc(names[id] ?? id)}</td><td class="num">${q}</td></tr>`).join('')}</tbody></table>`
               : '<div class="empty small">No sales on this day.</div>'
           }
+        </section>
+        <section class="card profit-card">
+          <h2 class="card-title">${icon('wallet')} Profit</h2>
+          <div class="stat"><span class="muted">Sales</span><b>${taka(profit.revenuePaisa)}</b></div>
+          <div class="stat"><span class="muted">− What the goods cost you</span><b>${taka(profit.cogsPaisa)}</b></div>
+          <div class="stat"><span class="muted">= Gross profit</span><b>${taka(profit.grossPaisa)}</b></div>
+          <div class="stat"><span class="muted">− Expenses</span><b>${taka(profit.expensesPaisa)}</b></div>
+          <div class="stat"><span class="muted"><b>= Profit</b></span><span class="value ${profit.netPaisa < 0 ? 'negative' : ''}">${taka(profit.netPaisa)}</span></div>
+          ${
+            profit.uncostedQty
+              ? `<p class="small muted">${profit.uncostedQty} item${profit.uncostedQty === 1 ? '' : 's'} sold had no buying price, so their cost is not included. Add what you paid when stock arrives.</p>`
+              : ''
+          }
+          <div class="actions"><a class="btn secondary" href="#/expenses">Expenses</a></div>
         </section>
         <section class="card">
           <h2 class="card-title">${icon('chart')} Last 7 days</h2>

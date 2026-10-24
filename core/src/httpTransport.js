@@ -46,6 +46,7 @@ export function httpTransport(baseUrl, auth) {
     },
     putPhoto: (photoId, data) => call(baseUrl, `/api/photos/${encodeURIComponent(photoId)}`, { method: 'PUT', body: { data }, auth }),
     getPhoto: (photoId) => call(baseUrl, `/api/photos/${encodeURIComponent(photoId)}`, { auth }),
+    putCatalogue: (catalogue) => call(baseUrl, '/api/catalogue', { method: 'PUT', body: { catalogue }, auth }),
     listDevices: () => call(baseUrl, '/api/devices', { auth }),
     removeDevice: (deviceId) => call(baseUrl, `/api/devices/${encodeURIComponent(deviceId)}`, { method: 'DELETE', auth }),
   };
